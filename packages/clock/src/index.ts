@@ -1,2 +1,2 @@
 export { parseClockState } from './domain/state'
-export type { Clock, ClockState, Duration, Instant } from './types'
+export type { Clock, ClockState, Duration, Instant, MonotonicTime } from './types'

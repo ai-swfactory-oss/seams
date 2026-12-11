@@ -1,5 +1,6 @@
-Clock: interface Clock { readonly now: () => Instant; readonly wait: (duration: Duration) => Promise<void>; }
-ClockState: interface ClockState { readonly now: Instant; }
+Clock: interface Clock { readonly now: () => Instant; readonly monotonic: () => MonotonicTime; readonly wait: (duration: Duration) => Promise<void>; }
+ClockState: interface ClockState { readonly now: Instant; readonly monotonic: MonotonicTime; }
 Duration: type Duration = number;
 Instant: type Instant = number;
+MonotonicTime: type MonotonicTime = number;
 parseClockState: const parseClockState: (value: unknown) => ClockState | undefined

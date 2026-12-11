@@ -13,4 +13,5 @@ export const durationRefusal = (duration: Duration): InvalidDurationError | null
 
 export const advance = (state: ClockState, duration: Duration): ClockState => ({
   now: state.now + duration,
+  monotonic: state.monotonic + duration,
 })

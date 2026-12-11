@@ -8,9 +8,10 @@ export interface MemoryClock extends Clock {
 }
 
 export const createMemoryClock = (initial: ClockState): MemoryClock => {
-  let current: ClockState = { now: initial.now }
+  let current: ClockState = { now: initial.now, monotonic: initial.monotonic }
   return {
     now: () => current.now,
+    monotonic: () => current.monotonic,
     wait: (duration: Duration) =>
       new Promise<void>((resolve, reject) => {
         const refusal = durationRefusal(duration)
@@ -21,6 +22,6 @@ export const createMemoryClock = (initial: ClockState): MemoryClock => {
         current = advance(current, duration)
         resolve()
       }),
-    state: () => ({ now: current.now }),
+    state: () => ({ now: current.now, monotonic: current.monotonic }),
   }
 }

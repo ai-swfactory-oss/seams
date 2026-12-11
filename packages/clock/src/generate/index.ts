@@ -6,4 +6,5 @@ export interface ClockPorts {
 
 export const generateClockState = ({ ports }: { readonly ports: ClockPorts }): ClockState => ({
   now: ports.clock.now(),
+  monotonic: ports.clock.monotonic(),
 })
