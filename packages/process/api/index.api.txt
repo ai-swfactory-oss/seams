@@ -6,8 +6,8 @@ Ending: type Ending = { readonly exitCode: number; readonly kind: 'exited'; } | 
 Execution: type Execution = (Ending & Streams & { readonly changes: readonly Change[]; }) | NotStarted;
 ExecutionJson: type ExecutionJson = (Ending & { readonly changes: readonly ChangeJson[]; readonly stderr: string; readonly stdout: string; }) | NotStarted;
 HostFacts: interface HostFacts { readonly os: string; readonly arch: string; }
-Invocation: interface Invocation { readonly program: ProgramIdentity; readonly location: Location; readonly args: readonly string[]; readonly cwd: string; readonly env: Readonly<Record<string, string>>; readonly input: Tree; readonly stdin?: Uint8Array; readonly timeLimitMs?: number; }
-InvocationJson: interface InvocationJson { readonly program: ProgramIdentity; readonly args: readonly string[]; readonly cwd: string; readonly env: Readonly<Record<string, string>>; readonly input: TreeJson; readonly stdin?: string; readonly timeLimitMs?: number; }
+Invocation: interface Invocation { readonly program: ProgramIdentity; readonly location: Location; readonly args: readonly string[]; readonly cwd: string; readonly env: Readonly<Record<string, string>>; readonly input: Tree; readonly stdin: Uint8Array; readonly timeLimitMs: number; }
+InvocationJson: interface InvocationJson { readonly program: ProgramIdentity; readonly args: readonly string[]; readonly cwd: string; readonly env: Readonly<Record<string, string>>; readonly input: TreeJson; readonly stdin: string; readonly timeLimitMs: number; }
 Launch: interface Launch { readonly exitCode: number; readonly stderr: string; }
 Location: type Location = NativeTargetsLocation | ModuleEntryLocation | string;
 LocationRefusal: type LocationRefusal = Exclude<CheckedLocation, { readonly kind: 'location'; }>;
@@ -16,9 +16,11 @@ NativeTargetsLocation: interface NativeTargetsLocation { readonly anchor: string
 NotStarted: interface NotStarted { readonly kind: 'not-started'; readonly reason: NotStartedReason; readonly message: string; }
 NotStartedReason: type NotStartedReason = 'not-found' | 'permission-denied' | 'unsupported-host' | 'other';
 OverlayChange: type OverlayChange = Change | { readonly executable: boolean; readonly kind: 'stat'; readonly path: string; };
+ParsedProcessState: type ParsedProcessState = { readonly ok: true; readonly value: ProcessState; } | { readonly error: ProcessStateRefusal; readonly ok: false; };
 Process: interface Process { readonly execute: (invocation: Invocation) => Promise<Execution>; }
 ProcessEntryJson: interface ProcessEntryJson { readonly invocation: InvocationJson; readonly execution: ExecutionJson; }
 ProcessState: interface ProcessState { readonly entries: readonly ProcessEntryJson[]; }
+ProcessStateRefusal: type ProcessStateRefusal = { readonly entry: number; readonly field: 'stdin' | 'timeLimitMs'; readonly kind: 'missing-field'; } | { readonly kind: 'malformed'; };
 ProgramIdentity: interface ProgramIdentity { readonly package: string; readonly version: string; }
 Streams: interface Streams { readonly stdout: Uint8Array; readonly stderr: Uint8Array; }
 UpperEntry: type UpperEntry = { readonly content: Uint8Array; readonly executable: boolean; readonly kind: 'file'; readonly path: string; } | { readonly kind: 'symlink'; readonly path: string; readonly target: string; } | { readonly kind: 'directory'; readonly opaque: boolean; readonly path: string; } | { readonly kind: 'whiteout'; readonly path: string; };
@@ -32,4 +34,4 @@ executionToJson: const executionToJson: (execution: Execution) => ExecutionJson
 invocationFromJson: const invocationFromJson: (json: InvocationJson, location: Location) => CheckedInvocation
 invocationToJson: const invocationToJson: (invocation: Invocation) => InvocationJson
 launchRefusal: const launchRefusal: (launch: Launch) => UserNamespacesUnavailableError | undefined
-parseProcessState: const parseProcessState: (value: unknown) => ProcessState | undefined
+parseProcessState: const parseProcessState: (value: unknown) => ParsedProcessState

@@ -15,6 +15,8 @@ export const LINT: Invocation = {
   args: ['-f', 'parsable', 'a.yaml'],
   cwd: '',
   env: { HOME: '/nonexistent', LANG: 'C.UTF-8' },
+  stdin: new Uint8Array(),
+  timeLimitMs: 30000,
   input: { entries: [{ path: 'a.yaml', kind: 'file', content: text('a: 1\n'), executable: false }] },
 }
 
@@ -24,6 +26,8 @@ export const LINT_ENTRY: ProcessEntryJson = {
     args: ['-f', 'parsable', 'a.yaml'],
     cwd: '',
     env: { LANG: 'C.UTF-8', HOME: '/nonexistent' },
+    stdin: '',
+    timeLimitMs: 30000,
     input: { entries: [{ path: 'a.yaml', kind: 'file', content: 'YTogMQo=', executable: false }] },
   },
   execution: { kind: 'exited', exitCode: 0, stdout: '', stderr: '', changes: [] },

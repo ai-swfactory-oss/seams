@@ -29,7 +29,11 @@ describe('a container time limit that fires after exit reports exited', () => {
         clientEntry(DOCKER, 'linux'),
         createEntry(DOCKER),
         copyInEntry(DOCKER),
-        startEntry(DOCKER, { kind: 'timed-out', stdout: encodeBase64(text(REPORT)), stderr: '', changes: [] }, TIME_LIMIT_MS),
+        startEntry(
+          DOCKER,
+          { kind: 'timed-out', stdout: encodeBase64(text(REPORT)), stderr: '', changes: [] },
+          { ...RUN, timeLimitMs: TIME_LIMIT_MS },
+        ),
         inspectEntry(DOCKER, { Status: 'exited', Running: false, ExitCode: 1 }),
         diffEntry(DOCKER),
         copyOutEntry(DOCKER),

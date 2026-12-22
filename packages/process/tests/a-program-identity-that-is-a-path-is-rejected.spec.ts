@@ -41,7 +41,7 @@ const NAMES = [
 
 describe('a program identity that is a path', () => {
   it.each(PATHS)('is not parsed from a state when %s', (_, name) => {
-    expect(parseProcessState({ entries: [withPackage(name)] })).toBeUndefined()
+    expect(parseProcessState({ entries: [withPackage(name)] })).toEqual({ ok: false, error: { kind: 'malformed' } })
   })
 
   it.each(PATHS)('refuses to build the memory process with a named error when %s', (_, name) => {
@@ -52,13 +52,13 @@ describe('a program identity that is a path', () => {
   })
 
   it('is not parsed even when only one of several entries holds it', () => {
-    expect(parseProcessState({ entries: [LINT_ENTRY, withPackage('/usr/bin/x')] })).toBeUndefined()
+    expect(parseProcessState({ entries: [LINT_ENTRY, withPackage('/usr/bin/x')] })).toEqual({ ok: false, error: { kind: 'malformed' } })
   })
 })
 
 describe('a program identity that is a package name in npm form', () => {
   it.each(NAMES)('is parsed from a state when %s', (_, name) => {
-    expect(parseProcessState({ entries: [withPackage(name)] })).toEqual({ entries: [withPackage(name)] })
+    expect(parseProcessState({ entries: [withPackage(name)] })).toEqual({ ok: true, value: { entries: [withPackage(name)] } })
   })
 
   it.each(NAMES)('builds the memory process when %s', (_, name) => {

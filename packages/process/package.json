@@ -45,7 +45,8 @@
   "dependencies": {
     "@ai-swfactory-oss/archive": "workspace:*",
     "@ai-swfactory-oss/bytes": "workspace:*",
-    "@ai-swfactory-oss/files": "workspace:*"
+    "@ai-swfactory-oss/files": "workspace:*",
+    "@ai-swfactory-oss/fp": "2.0.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0"

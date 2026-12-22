@@ -17,9 +17,11 @@ export type {
   NativeTargetsLocation,
   NotStarted,
   NotStartedReason,
+  ParsedProcessState,
   Process,
   ProcessEntryJson,
   ProcessState,
+  ProcessStateRefusal,
   ProgramIdentity,
   Streams,
 } from './types'

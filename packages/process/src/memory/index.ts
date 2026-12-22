@@ -1,13 +1,5 @@
-import {
-  executionFromJson,
-  invocationCall,
-  invocationKey,
-  invocationToJson,
-  isPathPackage,
-  parseProcessState,
-  repeatedInputPath,
-} from '../domain/json'
-import type { ExecutionJson, InvocationJson, Process, ProcessState } from '../types'
+import { executionFromJson, invocationCall, invocationKey, invocationToJson, isPathPackage, repeatedInputPath } from '../domain/json'
+import type { ExecutionJson, InvocationJson, Process, ProcessEntryJson, ProcessState } from '../types'
 
 export class UnknownInvocationError extends Error {
   constructor(readonly invocation: InvocationJson) {
@@ -40,35 +32,18 @@ export class RepeatedInputPathError extends Error {
   }
 }
 
-export class InvalidProcessStateError extends Error {
-  constructor() {
-    super('the memory process state is not a process state')
-    this.name = 'InvalidProcessStateError'
-  }
-}
-
 export interface MemoryProcess extends Process {
   readonly state: () => ProcessState
 }
 
-const namesAPath = (entry: unknown): boolean => {
-  if (typeof entry !== 'object' || entry === null || !('invocation' in entry)) return false
-  const { invocation } = entry
-  if (typeof invocation !== 'object' || invocation === null || !('program' in invocation)) return false
-  const { program } = invocation
-  if (typeof program !== 'object' || program === null || !('package' in program)) return false
-  return typeof program.package === 'string' && isPathPackage(program.package)
-}
+const namesAPath = (entry: ProcessEntryJson): boolean => isPathPackage(entry.invocation.program.package)
 
 export const createMemoryProcess = (state: ProcessState): MemoryProcess => {
-  const entries: unknown = state.entries
-  for (const entry of Array.isArray(entries) ? state.entries : []) {
+  for (const entry of state.entries) {
     if (namesAPath(entry)) throw new PathProgramIdentityError(entry.invocation)
   }
-  const parsed = parseProcessState(state)
-  if (parsed === undefined) throw new InvalidProcessStateError()
   const table = new Map<string, ExecutionJson>()
-  for (const entry of parsed.entries) {
+  for (const entry of state.entries) {
     const repeated = repeatedInputPath(entry.invocation)
     if (repeated !== undefined) throw new RepeatedInputPathError(entry.invocation, repeated)
     const key = invocationKey(entry.invocation)

@@ -32,8 +32,8 @@ export interface Invocation {
   readonly cwd: string
   readonly env: Readonly<Record<string, string>>
   readonly input: Tree
-  readonly stdin?: Uint8Array
-  readonly timeLimitMs?: number
+  readonly stdin: Uint8Array
+  readonly timeLimitMs: number
 }
 
 export type Ending =
@@ -66,9 +66,17 @@ export interface InvocationJson {
   readonly cwd: string
   readonly env: Readonly<Record<string, string>>
   readonly input: TreeJson
-  readonly stdin?: string
-  readonly timeLimitMs?: number
+  readonly stdin: string
+  readonly timeLimitMs: number
 }
+
+export type ProcessStateRefusal =
+  | { readonly kind: 'missing-field'; readonly entry: number; readonly field: 'stdin' | 'timeLimitMs' }
+  | { readonly kind: 'malformed' }
+
+export type ParsedProcessState =
+  | { readonly ok: true; readonly value: ProcessState }
+  | { readonly ok: false; readonly error: ProcessStateRefusal }
 
 export type CheckedInvocation =
   | { readonly kind: 'invocation'; readonly invocation: Invocation }

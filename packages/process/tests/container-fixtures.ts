@@ -19,11 +19,19 @@ export const PODMAN: ContainerEngine = {
 const IMAGE = 'ghcr.io/ai-swfactory-oss/yamllint:1.37.1'
 const IN_IMAGE = '/usr/local/bin/yamllint'
 export const ID = 'c0ffee'
+const ENGINE_STEP_TIME_LIMIT_MS = 60000
+
+export const ENGINE_STEP: Pick<Invocation, 'env' | 'stdin' | 'timeLimitMs'> = {
+  env: {},
+  stdin: new Uint8Array(),
+  timeLimitMs: ENGINE_STEP_TIME_LIMIT_MS,
+}
 
 export const dataFor = (engine: ContainerEngine): ContainerProcessData => ({
   root: '/work',
   engine,
   images: { '@ai-swfactory-oss/yamllint@1.37.1': { image: IMAGE, location: IN_IMAGE } },
+  engineStepTimeLimitMs: ENGINE_STEP_TIME_LIMIT_MS,
 })
 
 export const RUN: Invocation = {
@@ -60,28 +68,33 @@ export const engineEntry = (
   engine: ContainerEngine,
   args: readonly string[],
   execution: ExecutionJson,
-  extra: Partial<Pick<Invocation, 'env' | 'stdin' | 'timeLimitMs'>> = {},
+  step: Pick<Invocation, 'env' | 'stdin' | 'timeLimitMs'>,
 ): ProcessEntryJson => ({
   invocation: invocationToJson({
     program: engine.program,
     location: engine.location,
     args,
     cwd: '',
-    env: {},
     input: { entries: [] },
-    ...extra,
+    ...step,
   }),
   execution,
 })
 
 export const clientEntry = (engine: ContainerEngine, os: string): ProcessEntryJson =>
-  engineEntry(engine, ['version', '--format', '{{json .Client}}'], exited(JSON.stringify(engine === PODMAN ? { OS: os } : { Os: os })))
+  engineEntry(
+    engine,
+    ['version', '--format', '{{json .Client}}'],
+    exited(JSON.stringify(engine === PODMAN ? { OS: os } : { Os: os })),
+    ENGINE_STEP,
+  )
 
 export const createEntry = (engine: ContainerEngine, run: Invocation = RUN): ProcessEntryJson =>
   engineEntry(
     engine,
     [
       'create',
+      ...(run.stdin.length === 0 ? [] : ['-i']),
       '-w',
       '/work',
       ...Object.keys(run.env)
@@ -92,36 +105,47 @@ export const createEntry = (engine: ContainerEngine, run: Invocation = RUN): Pro
       ...run.args,
     ],
     exited(`${ID}\n`),
-    { env: run.env },
+    { ...ENGINE_STEP, env: run.env },
   )
 
 export const copyInEntry = (engine: ContainerEngine, run: Invocation = RUN): ProcessEntryJson =>
   engineEntry(engine, ['cp', '-', `${ID}:/`], exited(''), {
+    ...ENGINE_STEP,
     stdin: packTar({
       entries: [{ path: 'work', kind: 'directory' }, ...run.input.entries.map(entry => ({ ...entry, path: `work/${entry.path}` }))],
     }),
   })
 
-export const startEntry = (engine: ContainerEngine, execution: ExecutionJson, timeLimitMs?: number): ProcessEntryJson =>
-  engineEntry(engine, ['start', '-a', ID], execution, timeLimitMs === undefined ? {} : { timeLimitMs })
+export const startEntry = (engine: ContainerEngine, execution: ExecutionJson, run: Invocation): ProcessEntryJson =>
+  engineEntry(engine, ['start', '-a', ...(run.stdin.length === 0 ? [] : ['-i']), ID], execution, {
+    env: {},
+    stdin: run.stdin,
+    timeLimitMs: run.timeLimitMs,
+  })
 
 export const inspectEntry = (
   engine: ContainerEngine,
   state: { readonly Status: string; readonly Running: boolean; readonly ExitCode: number },
-): ProcessEntryJson => engineEntry(engine, ['inspect', '--format', '{{json .State}}', ID], exited(JSON.stringify(state)))
+): ProcessEntryJson => engineEntry(engine, ['inspect', '--format', '{{json .State}}', ID], exited(JSON.stringify(state)), ENGINE_STEP)
 
-export const diffEntry = (engine: ContainerEngine, diff: string = DIFF): ProcessEntryJson => engineEntry(engine, ['diff', ID], exited(diff))
+export const diffEntry = (engine: ContainerEngine, diff: string = DIFF): ProcessEntryJson =>
+  engineEntry(engine, ['diff', ID], exited(diff), ENGINE_STEP)
 
 export const copyOutEntry = (engine: ContainerEngine, output: Tree = OUTPUT): ProcessEntryJson =>
-  engineEntry(engine, ['cp', `${ID}:/work`, '-'], exited(packTar({ entries: [{ path: 'work', kind: 'directory' }, ...output.entries] })))
+  engineEntry(
+    engine,
+    ['cp', `${ID}:/work`, '-'],
+    exited(packTar({ entries: [{ path: 'work', kind: 'directory' }, ...output.entries] })),
+    ENGINE_STEP,
+  )
 
-export const removeEntry = (engine: ContainerEngine): ProcessEntryJson => engineEntry(engine, ['rm', '-f', ID], exited(''))
+export const removeEntry = (engine: ContainerEngine): ProcessEntryJson => engineEntry(engine, ['rm', '-f', ID], exited(''), ENGINE_STEP)
 
 export const lintRun = (engine: ContainerEngine): ProcessEntryJson[] => [
   clientEntry(engine, 'linux'),
   createEntry(engine),
   copyInEntry(engine),
-  startEntry(engine, exited(REPORT, 1)),
+  startEntry(engine, exited(REPORT, 1), RUN),
   inspectEntry(engine, { Status: 'exited', Running: false, ExitCode: 1 }),
   diffEntry(engine),
   copyOutEntry(engine),

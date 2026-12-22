@@ -18,6 +18,7 @@ export interface ContainerProcessData {
   readonly root: string
   readonly engine: ContainerEngine
   readonly images: Readonly<Record<string, ContainerImage>>
+  readonly engineStepTimeLimitMs: number
 }
 
 export const imageKeyOf = (program: ProgramIdentity): string => `${program.package}@${program.version}`
@@ -161,22 +162,23 @@ export const createContainerProcess = (data: ContainerProcessData, ports: { read
   const relativeRoot = (data.root.startsWith('/') ? normalisePath(data.root.slice(1)) : undefined) ?? ''
   const root = `/${relativeRoot}`
 
-  const engine = (args: readonly string[], extra: Partial<Pick<Invocation, 'env' | 'stdin' | 'timeLimitMs'>> = {}): Promise<Execution> =>
+  const engineStep = (stdin: Uint8Array): Pick<Invocation, 'env' | 'stdin' | 'timeLimitMs'> => ({
+    env: {},
+    stdin,
+    timeLimitMs: data.engineStepTimeLimitMs,
+  })
+
+  const engine = (args: readonly string[], extra: Pick<Invocation, 'env' | 'stdin' | 'timeLimitMs'>): Promise<Execution> =>
     ports.process.execute({
       program: data.engine.program,
       location: data.engine.location,
       args,
       cwd: '',
-      env: {},
       input: NO_INPUT,
       ...extra,
     })
 
-  const ran = async (
-    step: string,
-    args: readonly string[],
-    extra: Partial<Pick<Invocation, 'env' | 'stdin' | 'timeLimitMs'>> = {},
-  ): Promise<Ran> => {
+  const ran = async (step: string, args: readonly string[], extra: Pick<Invocation, 'env' | 'stdin' | 'timeLimitMs'>): Promise<Ran> => {
     const execution = await engine(args, extra)
     if (execution.kind !== 'exited' || execution.exitCode !== 0) return failureOf(execution, step)
     return { kind: 'ran', stdout: decoder.decode(execution.stdout), bytes: execution.stdout }
@@ -184,7 +186,7 @@ export const createContainerProcess = (data: ContainerProcessData, ports: { read
 
   let clientOs: Promise<Ran> | undefined
   const hostRefusal = async (): Promise<NotStarted | undefined> => {
-    clientOs ??= ran('version', ['version', '--format', '{{json .Client}}'])
+    clientOs ??= ran('version', ['version', '--format', '{{json .Client}}'], engineStep(new Uint8Array()))
     const version = await clientOs
     if (version.kind !== 'ran') return version
     const os = clientOsOf(version.stdout)
@@ -195,18 +197,19 @@ export const createContainerProcess = (data: ContainerProcessData, ports: { read
   }
 
   const runIn = async (id: string, invocation: Invocation): Promise<Execution> => {
-    const copied = await ran('copy in', ['cp', '-', `${id}:/`], { stdin: inputTarOf(relativeRoot, invocation.input) })
+    const copied = await ran('copy in', ['cp', '-', `${id}:/`], engineStep(inputTarOf(relativeRoot, invocation.input)))
     if (copied.kind !== 'ran') return copied
-    const started = await engine(['start', '-a', ...(invocation.stdin === undefined ? [] : ['-i']), id], {
-      ...(invocation.stdin === undefined ? {} : { stdin: invocation.stdin }),
-      ...(invocation.timeLimitMs === undefined ? {} : { timeLimitMs: invocation.timeLimitMs }),
+    const started = await engine(['start', '-a', ...(invocation.stdin.length === 0 ? [] : ['-i']), id], {
+      env: {},
+      stdin: invocation.stdin,
+      timeLimitMs: invocation.timeLimitMs,
     })
     if (started.kind === 'not-started') return started
-    const inspected = await ran('inspect', ['inspect', '--format', '{{json .State}}', id])
+    const inspected = await ran('inspect', ['inspect', '--format', '{{json .State}}', id], engineStep(new Uint8Array()))
     const ending = endingOf(endingFields(started), inspected.kind === 'ran' ? stateOf(inspected.stdout) : undefined)
-    const diffed = await ran('diff', ['diff', id])
+    const diffed = await ran('diff', ['diff', id], engineStep(new Uint8Array()))
     if (diffed.kind !== 'ran') return diffed
-    const copiedOut = await ran('copy out', ['cp', `${id}:${root}`, '-'])
+    const copiedOut = await ran('copy out', ['cp', `${id}:${root}`, '-'], engineStep(new Uint8Array()))
     if (copiedOut.kind !== 'ran') return copiedOut
     const final = finalTreeOf(copiedOut.bytes)
     if (final === undefined) return notStarted('other', `the container engine's copy out of ${root} is not a tar`)
@@ -228,7 +231,7 @@ export const createContainerProcess = (data: ContainerProcessData, ports: { read
         'create',
         [
           'create',
-          ...(invocation.stdin === undefined ? [] : ['-i']),
+          ...(invocation.stdin.length === 0 ? [] : ['-i']),
           '-w',
           workdir,
           ...names.flatMap(name => ['-e', name]),
@@ -236,14 +239,14 @@ export const createContainerProcess = (data: ContainerProcessData, ports: { read
           mapped.location,
           ...invocation.args,
         ],
-        { env: invocation.env },
+        { env: invocation.env, stdin: new Uint8Array(), timeLimitMs: data.engineStepTimeLimitMs },
       )
       if (created.kind !== 'ran') return created
       const id = created.stdout.trim()
       try {
         return await runIn(id, invocation)
       } finally {
-        await engine(['rm', '-f', id])
+        await engine(['rm', '-f', id], engineStep(new Uint8Array()))
       }
     },
   }

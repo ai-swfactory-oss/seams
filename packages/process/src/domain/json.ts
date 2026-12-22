@@ -8,6 +8,7 @@ import {
   treeFromJson,
   treeToJson,
 } from '@ai-swfactory-oss/files'
+import { err, ok, type Result } from '@ai-swfactory-oss/fp'
 
 import type {
   CheckedInvocation,
@@ -17,8 +18,9 @@ import type {
   InvocationJson,
   Location,
   NotStartedReason,
+  ParsedProcessState,
   ProcessEntryJson,
-  ProcessState,
+  ProcessStateRefusal,
   ProgramIdentity,
 } from '../types'
 import { checkLocation } from './location'
@@ -29,8 +31,8 @@ export const invocationToJson = (invocation: Invocation): InvocationJson => ({
   cwd: invocation.cwd,
   env: invocation.env,
   input: treeToJson(invocation.input),
-  ...(invocation.stdin === undefined ? {} : { stdin: encodeBase64(invocation.stdin) }),
-  ...(invocation.timeLimitMs === undefined ? {} : { timeLimitMs: invocation.timeLimitMs }),
+  stdin: encodeBase64(invocation.stdin),
+  timeLimitMs: invocation.timeLimitMs,
 })
 
 export const invocationFromJson = (json: InvocationJson, location: Location): CheckedInvocation => {
@@ -47,8 +49,8 @@ export const invocationFromJson = (json: InvocationJson, location: Location): Ch
       cwd: json.cwd,
       env: json.env,
       input: input.tree,
-      ...(json.stdin === undefined ? {} : { stdin: decodeBase64(json.stdin) }),
-      ...(json.timeLimitMs === undefined ? {} : { timeLimitMs: json.timeLimitMs }),
+      stdin: decodeBase64(json.stdin),
+      timeLimitMs: json.timeLimitMs,
     },
   }
 }
@@ -88,8 +90,8 @@ export const invocationKey = (json: InvocationJson): string =>
     json.cwd,
     Object.entries(json.env).sort(([a], [b]) => comparePaths(a, b)),
     [...json.input.entries].sort((a, b) => comparePaths(a.path, b.path)),
-    json.stdin ?? null,
-    json.timeLimitMs ?? null,
+    json.stdin,
+    json.timeLimitMs,
   ])
 
 const strings = (value: unknown): string[] | undefined => {
@@ -129,32 +131,24 @@ const envOf = (value: unknown): Record<string, string> | undefined => {
   return env
 }
 
-const invocationJsonOf = (value: unknown): InvocationJson | undefined => {
-  if (typeof value !== 'object' || value === null) return undefined
+const invocationJsonOf = (value: unknown, entry: number): Result<InvocationJson, ProcessStateRefusal> => {
+  if (typeof value !== 'object' || value === null) return err({ kind: 'malformed' })
   if (!('program' in value) || !('args' in value) || !('cwd' in value) || !('env' in value) || !('input' in value)) {
-    return undefined
+    return err({ kind: 'malformed' })
   }
+  if (!('stdin' in value)) return err({ kind: 'missing-field', entry, field: 'stdin' })
+  if (!('timeLimitMs' in value)) return err({ kind: 'missing-field', entry, field: 'timeLimitMs' })
   const program = programOf(value.program)
   const args = strings(value.args)
   const env = envOf(value.env)
   const input = parseTreeJson(value.input)
-  const { cwd } = value
-  const stdin: unknown = 'stdin' in value ? value.stdin : undefined
-  const timeLimitMs: unknown = 'timeLimitMs' in value ? value.timeLimitMs : undefined
-  if (program === undefined || args === undefined || env === undefined || input === undefined) return undefined
-  if (treeFromJson(input).kind === 'non-empty-directory') return undefined
-  if (typeof cwd !== 'string') return undefined
-  if (stdin !== undefined && typeof stdin !== 'string') return undefined
-  if (timeLimitMs !== undefined && typeof timeLimitMs !== 'number') return undefined
-  return {
-    program,
-    args,
-    cwd,
-    env,
-    input,
-    ...(stdin === undefined ? {} : { stdin }),
-    ...(timeLimitMs === undefined ? {} : { timeLimitMs }),
-  }
+  const { cwd, stdin, timeLimitMs } = value
+  if (program === undefined || args === undefined || env === undefined || input === undefined) return err({ kind: 'malformed' })
+  if (treeFromJson(input).kind === 'non-empty-directory') return err({ kind: 'malformed' })
+  if (typeof cwd !== 'string') return err({ kind: 'malformed' })
+  if (typeof stdin !== 'string') return err({ kind: 'malformed' })
+  if (typeof timeLimitMs !== 'number') return err({ kind: 'malformed' })
+  return ok({ program, args, cwd, env, input, stdin, timeLimitMs })
 }
 
 const NOT_STARTED_REASONS: readonly NotStartedReason[] = ['not-found', 'permission-denied', 'unsupported-host', 'other']
@@ -182,16 +176,21 @@ const executionJsonOf = (value: unknown): ExecutionJson | undefined => {
   return undefined
 }
 
-export const parseProcessState = (value: unknown): ProcessState | undefined => {
-  if (typeof value !== 'object' || value === null || !('entries' in value) || !Array.isArray(value.entries)) return undefined
+export const parseProcessState = (value: unknown): ParsedProcessState => {
+  if (typeof value !== 'object' || value === null || !('entries' in value) || !Array.isArray(value.entries)) {
+    return err({ kind: 'malformed' })
+  }
   const raws: readonly unknown[] = value.entries
   const entries: ProcessEntryJson[] = []
-  for (const raw of raws) {
-    if (typeof raw !== 'object' || raw === null || !('invocation' in raw) || !('execution' in raw)) return undefined
-    const invocation = invocationJsonOf(raw.invocation)
+  for (const [entry, raw] of raws.entries()) {
+    if (typeof raw !== 'object' || raw === null || !('invocation' in raw) || !('execution' in raw)) {
+      return err({ kind: 'malformed' })
+    }
+    const invocation = invocationJsonOf(raw.invocation, entry)
+    if (!invocation.ok) return invocation
     const execution = executionJsonOf(raw.execution)
-    if (invocation === undefined || execution === undefined) return undefined
-    entries.push({ invocation, execution })
+    if (execution === undefined) return err({ kind: 'malformed' })
+    entries.push({ invocation: invocation.value, execution })
   }
-  return { entries }
+  return ok({ entries })
 }
