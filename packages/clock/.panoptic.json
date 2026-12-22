@@ -1,0 +1,13 @@
+{
+  "kind": "port",
+  "adapters": {
+    "./standard": {
+      "hostModules": [],
+      "hostGlobals": [
+        "Date.now",
+        "performance.now",
+        "setTimeout"
+      ]
+    }
+  }
+}

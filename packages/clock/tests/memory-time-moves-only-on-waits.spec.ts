@@ -6,13 +6,13 @@ const start = 1_767_225_600_000
 
 describe('the memory clock', () => {
   it('reads the instant it starts at, and reading it again does not move it', () => {
-    const clock = createMemoryClock({ now: start })
+    const clock = createMemoryClock({ now: start, monotonic: 0 })
 
     expect([clock.now(), clock.now(), clock.now()]).toEqual([start, start, start])
   })
 
   it('moves forward by exactly each wait, one wait after another', async () => {
-    const clock = createMemoryClock({ now: start })
+    const clock = createMemoryClock({ now: start, monotonic: 0 })
     const seen = [clock.now()]
 
     await clock.wait(250)
@@ -26,7 +26,7 @@ describe('the memory clock', () => {
   })
 
   it('refuses a negative or non-finite wait and stays where it was', async () => {
-    const clock = createMemoryClock({ now: start })
+    const clock = createMemoryClock({ now: start, monotonic: 0 })
     await clock.wait(10)
 
     const refusals = await Promise.all(

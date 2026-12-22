@@ -1,0 +1,15 @@
+{
+  "kind": "port",
+  "adapters": {
+    "./node": {
+      "hostModules": [
+        "node:fs",
+        "node:fs/promises",
+        "node:net",
+        "node:path",
+        "node:readline"
+      ],
+      "hostGlobals": []
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "kind": "port",
+  "adapters": {
+    "./node": {
+      "hostModules": [
+        "node:process"
+      ],
+      "hostGlobals": []
+    }
+  }
+}

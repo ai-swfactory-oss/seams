@@ -1,0 +1,12 @@
+{
+  "kind": "port",
+  "adapters": {
+    "./node": {
+      "hostModules": [],
+      "hostGlobals": [
+        "AbortSignal.timeout",
+        "fetch"
+      ]
+    }
+  }
+}

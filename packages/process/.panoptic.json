@@ -1,0 +1,11 @@
+{
+  "kind": "port",
+  "adapters": {
+    "./container": {
+      "hostModules": [],
+      "hostGlobals": [
+        "new TextDecoder"
+      ]
+    }
+  }
+}
