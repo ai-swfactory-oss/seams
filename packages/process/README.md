@@ -24,6 +24,24 @@ Changes always come from an overlay, because the container's own filesystem is o
 
 Real-engine runs are generated in ai-swfactory-oss/seams#69.
 
+## The node adapter
+
+`createNodeProcess({ root, host }, { files })`, from `@ai-swfactory-oss/process/node`, runs an invocation in place in `root` and returns the changes it detected. The `files` port must be rooted at the same `root`.
+
+- Only an in-place host runs. A host whose capture is overlay (linux) is not-started with reason `unsupported-host`, until the adapter has an overlay branch.
+- The location must be a path inside `root`. Anything else, such as a native target table, a module entry or a path outside `root`, is not-started with reason `other`, naming the location.
+- `input` describes the files the caller has already put in `root`. The adapter neither writes it into `root` nor compares it with `root`.
+
+The child gets exactly the invocation's environment, and nothing is inherited. Its cwd is under `root`. Its stdin is written and then closed, and empty stdin means no input. At the time limit, the child's whole process group is killed. When the time limit fired after the process had already exited, the run ends `exited` with its exit code.
+
+Changes come from a stat-only walk of `root` before and after the run.
+
+- Changed contents are read only through the `files` snapshot, with glob characters escaped. When nothing with content changed, no snapshot is taken.
+- A change of the executable bit alone is a `stat` change.
+- Detection compares size and mtime, so a same-size change within the mtime granularity is not detected.
+
+A failed run leaves its partial writes in `root`. When changed contents couldn't be read, the execution is `unread-changes`.
+
 ## Licence
 
 MIT

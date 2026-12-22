@@ -3,8 +3,8 @@ CaptureMode: type CaptureMode = 'in-place' | 'overlay';
 CheckedInvocation: type CheckedInvocation = { readonly invocation: Invocation; readonly kind: 'invocation'; } | NonEmptyDirectory | DuplicatePath | LocationRefusal;
 CheckedLocation: type CheckedLocation = { readonly kind: 'location'; readonly location: Location; } | { readonly kind: 'unknown-location'; readonly location: string; } | { readonly kind: 'unknown-target'; readonly target: string; };
 Ending: type Ending = { readonly exitCode: number; readonly kind: 'exited'; } | { readonly kind: 'timed-out'; } | { readonly kind: 'signalled'; readonly signal: string; };
-Execution: type Execution = (Ending & Streams & { readonly changes: readonly Change[]; }) | NotStarted;
-ExecutionJson: type ExecutionJson = (Ending & { readonly changes: readonly ChangeJson[]; readonly stderr: string; readonly stdout: string; }) | NotStarted;
+Execution: type Execution = (Ending & Streams & { readonly changes: readonly OverlayChange[]; }) | ({ readonly ending: Ending; readonly failure: FailedChange; readonly kind: 'unread-changes'; } & Streams) | NotStarted;
+ExecutionJson: type ExecutionJson = (Ending & { readonly changes: readonly OverlayChangeJson[]; readonly stderr: string; readonly stdout: string; }) | { readonly ending: Ending; readonly failure: FailedChange; readonly kind: 'unread-changes'; readonly stderr: string; readonly stdout: string; } | NotStarted;
 HostFacts: interface HostFacts { readonly os: string; readonly arch: string; }
 Invocation: interface Invocation { readonly program: ProgramIdentity; readonly location: Location; readonly args: readonly string[]; readonly cwd: string; readonly env: Readonly<Record<string, string>>; readonly input: Tree; readonly stdin: Uint8Array; readonly timeLimitMs: number; }
 InvocationJson: interface InvocationJson { readonly program: ProgramIdentity; readonly args: readonly string[]; readonly cwd: string; readonly env: Readonly<Record<string, string>>; readonly input: TreeJson; readonly stdin: string; readonly timeLimitMs: number; }
@@ -16,6 +16,7 @@ NativeTargetsLocation: interface NativeTargetsLocation { readonly anchor: string
 NotStarted: interface NotStarted { readonly kind: 'not-started'; readonly reason: NotStartedReason; readonly message: string; }
 NotStartedReason: type NotStartedReason = 'not-found' | 'permission-denied' | 'unsupported-host' | 'other';
 OverlayChange: type OverlayChange = Change | { readonly executable: boolean; readonly kind: 'stat'; readonly path: string; };
+OverlayChangeJson: type OverlayChangeJson = ChangeJson | { readonly executable: boolean; readonly kind: 'stat'; readonly path: string; };
 ParsedProcessState: type ParsedProcessState = { readonly ok: true; readonly value: ProcessState; } | { readonly error: ProcessStateRefusal; readonly ok: false; };
 Process: interface Process { readonly execute: (invocation: Invocation) => Promise<Execution>; }
 ProcessEntryJson: interface ProcessEntryJson { readonly invocation: InvocationJson; readonly execution: ExecutionJson; }

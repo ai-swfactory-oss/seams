@@ -30,6 +30,13 @@
       "inputs": ["packages/clock/src/**", "packages/clock/tools/**"],
       "outputs": ["packages/clock/tests/generated/standard-results.json"],
       "tool": "node"
+    },
+    "process-node-results": {
+      "kind": "module",
+      "module": "packages/process/tools/generate-node-results.mjs",
+      "inputs": ["packages/process/src/**", "packages/process/tools/**", "packages/files/src/**"],
+      "outputs": ["packages/process/tests/generated/node-results.json"],
+      "tool": "node"
     }
   },
   "packages": {

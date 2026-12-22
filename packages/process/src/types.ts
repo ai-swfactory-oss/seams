@@ -1,4 +1,6 @@
-import type { Change, ChangeJson, DuplicatePath, NonEmptyDirectory, Tree, TreeJson } from '@ai-swfactory-oss/files'
+import type { ChangeJson, DuplicatePath, FailedChange, NonEmptyDirectory, Tree, TreeJson } from '@ai-swfactory-oss/files'
+
+import type { OverlayChange } from './domain/overlay'
 
 export interface ProgramIdentity {
   readonly package: string
@@ -52,7 +54,10 @@ export interface NotStarted {
   readonly message: string
 }
 
-export type Execution = (Ending & Streams & { readonly changes: readonly Change[] }) | NotStarted
+export type Execution =
+  | (Ending & Streams & { readonly changes: readonly OverlayChange[] })
+  | ({ readonly kind: 'unread-changes'; readonly ending: Ending; readonly failure: FailedChange } & Streams)
+  | NotStarted
 
 export type NotStartedReason = 'not-found' | 'permission-denied' | 'unsupported-host' | 'other'
 
@@ -84,8 +89,17 @@ export type CheckedInvocation =
   | DuplicatePath
   | LocationRefusal
 
+export type OverlayChangeJson = ChangeJson | { readonly kind: 'stat'; readonly path: string; readonly executable: boolean }
+
 export type ExecutionJson =
-  | (Ending & { readonly stdout: string; readonly stderr: string; readonly changes: readonly ChangeJson[] })
+  | (Ending & { readonly stdout: string; readonly stderr: string; readonly changes: readonly OverlayChangeJson[] })
+  | {
+      readonly kind: 'unread-changes'
+      readonly ending: Ending
+      readonly stdout: string
+      readonly stderr: string
+      readonly failure: FailedChange
+    }
   | NotStarted
 
 export interface ProcessEntryJson {

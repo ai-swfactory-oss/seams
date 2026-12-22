@@ -2,6 +2,7 @@ import { packTar, unpackTar } from '@ai-swfactory-oss/archive'
 import { type Change, normalisePath, type Tree, type TreeEntry } from '@ai-swfactory-oss/files'
 
 import type { Ending, Execution, Invocation, Location, NotStarted, NotStartedReason, Process, ProgramIdentity } from '../types'
+import { endingAfterLimit, type ObservedState } from './ending'
 import { changesFromUpper, type OverlayChange, type UpperEntry } from './overlay'
 
 export interface ContainerEngine {
@@ -63,10 +64,10 @@ const stateOf = (text: string): ContainerState | undefined => {
   return { running, status, exitCode }
 }
 
-const endingOf = (started: Ending, state: ContainerState | undefined): Ending =>
-  started.kind === 'timed-out' && state !== undefined && !state.running && state.status === 'exited'
-    ? { kind: 'exited', exitCode: state.exitCode }
-    : started
+const observedOf = (state: ContainerState | undefined): ObservedState => {
+  if (state === undefined) return { kind: 'running' }
+  return !state.running && state.status === 'exited' ? { kind: 'exited', exitCode: state.exitCode } : { kind: 'running' }
+}
 
 const endingFields = (ending: Ending): Ending => {
   switch (ending.kind) {
@@ -205,8 +206,9 @@ export const createContainerProcess = (data: ContainerProcessData, ports: { read
       timeLimitMs: invocation.timeLimitMs,
     })
     if (started.kind === 'not-started') return started
+    if (started.kind === 'unread-changes') return failureOf(started, 'start')
     const inspected = await ran('inspect', ['inspect', '--format', '{{json .State}}', id], engineStep(new Uint8Array()))
-    const ending = endingOf(endingFields(started), inspected.kind === 'ran' ? stateOf(inspected.stdout) : undefined)
+    const ending = endingAfterLimit(endingFields(started), observedOf(inspected.kind === 'ran' ? stateOf(inspected.stdout) : undefined))
     const diffed = await ran('diff', ['diff', id], engineStep(new Uint8Array()))
     if (diffed.kind !== 'ran') return diffed
     const copiedOut = await ran('copy out', ['cp', `${id}:${root}`, '-'], engineStep(new Uint8Array()))

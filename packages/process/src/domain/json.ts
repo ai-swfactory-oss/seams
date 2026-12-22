@@ -3,6 +3,8 @@ import {
   changesFromJson,
   changesToJson,
   comparePaths,
+  type FailedChange,
+  type KnownChangeFailure,
   parseChangesJson,
   parseTreeJson,
   treeFromJson,
@@ -12,18 +14,21 @@ import { err, ok, type Result } from '@ai-swfactory-oss/fp'
 
 import type {
   CheckedInvocation,
+  Ending,
   Execution,
   ExecutionJson,
   Invocation,
   InvocationJson,
   Location,
   NotStartedReason,
+  OverlayChangeJson,
   ParsedProcessState,
   ProcessEntryJson,
   ProcessStateRefusal,
   ProgramIdentity,
 } from '../types'
 import { checkLocation } from './location'
+import type { OverlayChange } from './overlay'
 
 export const invocationToJson = (invocation: Invocation): InvocationJson => ({
   program: invocation.program,
@@ -57,19 +62,37 @@ export const invocationFromJson = (json: InvocationJson, location: Location): Ch
 
 export const invocationCall = (json: InvocationJson): string => `${json.program.package}@${json.program.version} ${json.args.join(' ')}`
 
-export const executionToJson = (execution: Execution): ExecutionJson =>
-  execution.kind === 'not-started'
-    ? execution
-    : {
-        ...execution,
-        stdout: encodeBase64(execution.stdout),
-        stderr: encodeBase64(execution.stderr),
-        changes: changesToJson(execution.changes),
-      }
+export const executionToJson = (execution: Execution): ExecutionJson => {
+  if (execution.kind === 'not-started') return execution
+  if (execution.kind === 'unread-changes') {
+    return {
+      kind: 'unread-changes',
+      ending: execution.ending,
+      stdout: encodeBase64(execution.stdout),
+      stderr: encodeBase64(execution.stderr),
+      failure: execution.failure,
+    }
+  }
+  return {
+    ...execution,
+    stdout: encodeBase64(execution.stdout),
+    stderr: encodeBase64(execution.stderr),
+    changes: execution.changes.flatMap((change): OverlayChangeJson[] => (change.kind === 'stat' ? [change] : changesToJson([change]))),
+  }
+}
 
 export const executionFromJson = (json: ExecutionJson): Execution => {
   if (json.kind === 'not-started') return json
-  const changes = changesFromJson(json.changes)
+  if (json.kind === 'unread-changes') {
+    return {
+      kind: 'unread-changes',
+      ending: json.ending,
+      stdout: decodeBase64(json.stdout),
+      stderr: decodeBase64(json.stderr),
+      failure: json.failure,
+    }
+  }
+  const changes = json.changes.flatMap((change): OverlayChange[] => (change.kind === 'stat' ? [change] : changesFromJson([change])))
   return { ...json, stdout: decodeBase64(json.stdout), stderr: decodeBase64(json.stderr), changes }
 }
 
@@ -153,6 +176,52 @@ const invocationJsonOf = (value: unknown, entry: number): Result<InvocationJson,
 
 const NOT_STARTED_REASONS: readonly NotStartedReason[] = ['not-found', 'permission-denied', 'unsupported-host', 'other']
 
+const KNOWN_CHANGE_FAILURES: readonly KnownChangeFailure[] = [
+  'invalid-path',
+  'not-found',
+  'not-a-directory',
+  'is-a-directory',
+  'exists',
+  'permission-denied',
+  'unsupported',
+]
+
+const endingJsonOf = (value: unknown): Ending | undefined => {
+  if (typeof value !== 'object' || value === null || !('kind' in value)) return undefined
+  if (value.kind === 'timed-out') return { kind: 'timed-out' }
+  if (value.kind === 'exited' && 'exitCode' in value && typeof value.exitCode === 'number') {
+    return { kind: 'exited', exitCode: value.exitCode }
+  }
+  if (value.kind === 'signalled' && 'signal' in value && typeof value.signal === 'string') {
+    return { kind: 'signalled', signal: value.signal }
+  }
+  return undefined
+}
+
+const failedChangeOf = (value: unknown): FailedChange | undefined => {
+  if (typeof value !== 'object' || value === null || !('kind' in value) || !('reason' in value)) return undefined
+  if (value.kind !== 'failed') return undefined
+  const { reason: raw } = value
+  if (raw === 'unrecognised') {
+    if (!('code' in value) || typeof value.code !== 'string') return undefined
+    return { kind: 'failed', reason: 'unrecognised', code: value.code }
+  }
+  const reason = KNOWN_CHANGE_FAILURES.find(known => known === raw)
+  return reason === undefined ? undefined : { kind: 'failed', reason }
+}
+
+const overlayChangesJsonOf = (value: unknown): OverlayChangeJson[] | undefined => {
+  if (!Array.isArray(value)) return undefined
+  const items: readonly unknown[] = value
+  const parsed = items.map((item): OverlayChangeJson[] | undefined => {
+    if (typeof item !== 'object' || item === null || !('kind' in item) || item.kind !== 'stat') return parseChangesJson([item])
+    if (!('path' in item) || !('executable' in item)) return undefined
+    const { path, executable } = item
+    return typeof path === 'string' && typeof executable === 'boolean' ? [{ kind: 'stat', path, executable }] : undefined
+  })
+  return parsed.every((entry): entry is OverlayChangeJson[] => entry !== undefined) ? parsed.flat() : undefined
+}
+
 const executionJsonOf = (value: unknown): ExecutionJson | undefined => {
   if (typeof value !== 'object' || value === null || !('kind' in value)) return undefined
   if (value.kind === 'not-started') {
@@ -161,19 +230,22 @@ const executionJsonOf = (value: unknown): ExecutionJson | undefined => {
     const reason = NOT_STARTED_REASONS.find(known => known === raw)
     return reason === undefined ? undefined : { kind: 'not-started', reason, message: value.message }
   }
+  if (value.kind === 'unread-changes') {
+    if (!('ending' in value) || !('stdout' in value) || !('stderr' in value) || !('failure' in value)) {
+      return undefined
+    }
+    const ending = endingJsonOf(value.ending)
+    const failure = failedChangeOf(value.failure)
+    const { stdout, stderr } = value
+    if (ending === undefined || failure === undefined || typeof stdout !== 'string' || typeof stderr !== 'string') return undefined
+    return { kind: 'unread-changes', ending, stdout, stderr, failure }
+  }
   if (!('stdout' in value) || !('stderr' in value) || !('changes' in value)) return undefined
   const { stdout, stderr } = value
-  const changes = parseChangesJson(value.changes)
-  if (typeof stdout !== 'string' || typeof stderr !== 'string' || changes === undefined) return undefined
-  const output = { stdout, stderr, changes }
-  if (value.kind === 'timed-out') return { kind: 'timed-out', ...output }
-  if (value.kind === 'exited' && 'exitCode' in value && typeof value.exitCode === 'number') {
-    return { kind: 'exited', exitCode: value.exitCode, ...output }
-  }
-  if (value.kind === 'signalled' && 'signal' in value && typeof value.signal === 'string') {
-    return { kind: 'signalled', signal: value.signal, ...output }
-  }
-  return undefined
+  const changes = overlayChangesJsonOf(value.changes)
+  const ending = endingJsonOf(value)
+  if (typeof stdout !== 'string' || typeof stderr !== 'string' || changes === undefined || ending === undefined) return undefined
+  return { ...ending, stdout, stderr, changes }
 }
 
 export const parseProcessState = (value: unknown): ParsedProcessState => {

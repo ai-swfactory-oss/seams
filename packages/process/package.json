@@ -35,6 +35,11 @@
       "types": "./dist/container/index.d.ts",
       "import": "./dist/container/index.js"
     },
+    "./node": {
+      "source": "./src/node/index.ts",
+      "types": "./dist/node/index.d.ts",
+      "import": "./dist/node/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

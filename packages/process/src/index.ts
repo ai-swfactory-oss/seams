@@ -17,6 +17,7 @@ export type {
   NativeTargetsLocation,
   NotStarted,
   NotStartedReason,
+  OverlayChangeJson,
   ParsedProcessState,
   Process,
   ProcessEntryJson,
