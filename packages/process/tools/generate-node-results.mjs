@@ -23,8 +23,9 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const PACKAGE = join(HERE, '..')
 const OUTPUT = join(PACKAGE, 'tests', 'generated', 'node-results.json')
 
+if (process.platform !== 'linux') throw new Error(`the recording needs a Linux host, and this one is ${process.platform}`)
 if (process.getuid() === 0) throw new Error('the generator must not run as root: its mode-000 cases would still be readable')
-for (const path of ['/usr/bin/env', '/bin/cat', '/bin/sleep', '/bin/chmod', '/bin/mkdir', '/usr/bin/touch']) {
+for (const path of ['/usr/bin/env', '/bin/cat', '/bin/sleep', '/bin/chmod', '/bin/mkdir', '/usr/bin/touch', '/usr/bin/uname']) {
   try {
     accessSync(path, constants.X_OK)
   } catch {
@@ -32,7 +33,14 @@ for (const path of ['/usr/bin/env', '/bin/cat', '/bin/sleep', '/bin/chmod', '/bi
   }
 }
 
+const { createNodeProcess, createUncapturedNodeProcess } = await import(join(PACKAGE, 'dist', 'node', 'index.js'))
+const { executionToJson, libcOf } = await import(join(PACKAGE, 'dist', 'index.js'))
+
 const HOST = { os: 'darwin', arch: 'arm64', libc: 'musl' }
+
+const THIS_HOST = { os: process.platform, arch: process.arch, libc: libcOf(process.report.getReport()) }
+
+const THIS_TARGET = `${THIS_HOST.os}-${THIS_HOST.arch}-${THIS_HOST.libc}`
 
 const INVOCATION = {
   program: { package: 'run', version: '1.0.0' },
@@ -75,19 +83,21 @@ const storePackage = (root, name, files) => {
 
 const linkFrom = (folder, root, name) => symlinkSync(relative(folder, join(storeFolder(root, name), name)), join(folder, name))
 
-const pnpmInstall = targetScript => root => {
-  storePackage(root, 'sdk', { 'dist/index.js': { text: '', mode: 0o644 } })
-  storePackage(root, 'tool-darwin-arm64', {
-    'bin/tool': { text: targetScript, mode: 0o755 },
-    'share/data.txt': { text: 'tool data', mode: 0o644 },
-  })
-  storePackage(root, 'cli', {
-    'dist/bin.js': { text: "process.stdout.write([process.execPath, ...process.argv.slice(2)].join(' '))\n", mode: 0o644 },
-  })
-  linkFrom(join(root, 'node_modules'), root, 'sdk')
-  linkFrom(storeFolder(root, 'sdk'), root, 'tool-darwin-arm64')
-  linkFrom(storeFolder(root, 'sdk'), root, 'cli')
-}
+const pnpmInstall =
+  (targetScript, target = 'tool-darwin-arm64') =>
+  root => {
+    storePackage(root, 'sdk', { 'dist/index.js': { text: '', mode: 0o644 } })
+    storePackage(root, target, {
+      'bin/tool': { text: targetScript, mode: 0o755 },
+      'share/data.txt': { text: 'tool data', mode: 0o644 },
+    })
+    storePackage(root, 'cli', {
+      'dist/bin.js': { text: "process.stdout.write([process.execPath, ...process.argv.slice(2)].join(' '))\n", mode: 0o644 },
+    })
+    linkFrom(join(root, 'node_modules'), root, 'sdk')
+    linkFrom(storeFolder(root, 'sdk'), root, target)
+    linkFrom(storeFolder(root, 'sdk'), root, 'cli')
+  }
 
 const anchorOf = root => pathToFileURL(join(storeFolder(root, 'sdk'), 'sdk', 'dist', 'index.js')).href
 
@@ -100,6 +110,8 @@ const toolLocation = env => root => ({
 const PRINT_PATH = '#!/bin/sh\nprintf "darwin-arm64 PATH=[$PATH]"\n'
 
 const PRINT_DATA = '#!/bin/sh\n/bin/cat "$TOOL_DATA"\n'
+
+const PRINT_SYSTEM = '#!/bin/sh\n/usr/bin/uname -s\n'
 
 const CASES = [
   {
@@ -242,10 +254,41 @@ const CASES = [
     locate: root => ({ anchor: anchorOf(root), module: 'cli/dist/bin.js' }),
     setup: pnpmInstall(PRINT_PATH),
   },
+  {
+    name: 'uncaptured-run',
+    invocation: INVOCATION,
+    uncaptured: true,
+    setup: root => script(root, "#!/bin/sh\nprintf 'x' > out.txt\nprintf 'out'\nprintf 'err' >&2\nexit 3\n"),
+    recordPaths: true,
+  },
+  {
+    name: 'uncaptured-on-linux',
+    invocation: INVOCATION,
+    uncaptured: true,
+    host: THIS_HOST,
+    setup: root => script(root, PRINT_SYSTEM),
+  },
+  {
+    name: 'uncaptured-time-limit',
+    invocation: { ...INVOCATION, timeLimitMs: 500 },
+    uncaptured: true,
+    setup: root => script(root, "#!/bin/sh\n( /bin/sleep 1; printf 'late' > late.txt ) &\n/bin/sleep 30\n"),
+    settleMs: 2000,
+    recordPaths: true,
+  },
+  {
+    name: 'uncaptured-native-target-on-linux',
+    invocation: INVOCATION,
+    uncaptured: true,
+    host: THIS_HOST,
+    locate: root => ({
+      anchor: anchorOf(root),
+      targets: { 'darwin-arm64': 'tool-darwin-arm64/bin/tool', [THIS_TARGET]: 'tool-linux/bin/tool' },
+      env: {},
+    }),
+    setup: pnpmInstall(PRINT_SYSTEM, 'tool-linux'),
+  },
 ]
-
-const { createNodeProcess } = await import(join(PACKAGE, 'dist', 'node', 'index.js'))
-const { executionToJson } = await import(join(PACKAGE, 'dist', 'index.js'))
 
 const freshRoot = () => realpathSync(mkdtempSync(join(tmpdir(), 'process-node-')))
 
@@ -275,16 +318,26 @@ const walk = (root, prefix) =>
   })
 
 const cases = []
-for (const { name, invocation, locate, setup, mirrored, settleMs, recordAfter, host } of CASES) {
+for (const { name, invocation, locate, setup, mirrored, settleMs, recordAfter, recordPaths, host, uncaptured } of CASES) {
   const root = freshRoot()
   const mirror = mirrored === true ? freshRoot() : root
   try {
     setup(root, mirror)
-    const adapter = createNodeProcess({ root, host: host === undefined ? HOST : host }, { files: createNodeFiles({ root: mirror }) })
+    const data = { root, host: host === undefined ? HOST : host }
+    const files = createNodeFiles({ root: mirror })
+    const adapter = uncaptured === true ? createUncapturedNodeProcess(data) : createNodeProcess(data, { files })
     const outcome = await adapter.execute(locate === undefined ? invocation : { ...invocation, location: locate(root) })
     if (settleMs !== undefined) await new Promise(resolve => setTimeout(resolve, settleMs))
     const execution = executionToJson(scrubbed(outcome, root))
     if (recordAfter === true) cases.push({ name, execution, after: walk(root, '').sort(byPath) })
+    else if (recordPaths === true)
+      cases.push({
+        name,
+        execution,
+        paths: walk(root, '')
+          .sort(byPath)
+          .map(({ path }) => ({ path })),
+      })
     else cases.push({ name, execution })
   } finally {
     rmSync(root, { recursive: true, force: true })

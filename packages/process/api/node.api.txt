@@ -1,2 +1,3 @@
 createNodeOwnProcess: const createNodeOwnProcess: () => OwnProcess
 createNodeProcess: const createNodeProcess: (data: { readonly host: HostFacts; readonly root: string; }, ports: { readonly files: Files; }) => Process
+createUncapturedNodeProcess: const createUncapturedNodeProcess: (data: { readonly host: HostFacts; readonly root: string; }) => Process

@@ -84,3 +84,43 @@ describe('the node adapter on the three location forms', () => {
     ])
   })
 })
+
+describe('the node adapter that looks for no changes', () => {
+  it('an uncaptured run returns its ending and output and looks for no changes', () => {
+    expect(generated.cases.filter(entry => entry.name === 'uncaptured-run')).toStrictEqual([
+      {
+        name: 'uncaptured-run',
+        execution: { kind: 'exited', exitCode: 3, stdout: 'b3V0', stderr: 'ZXJy', changes: [] },
+        paths: [{ path: 'out.txt' }, { path: 'run.sh' }],
+      },
+    ])
+  })
+
+  it('an uncaptured run needs no overlay on a linux host', () => {
+    expect(generated.cases.filter(entry => entry.name === 'uncaptured-on-linux')).toStrictEqual([
+      {
+        name: 'uncaptured-on-linux',
+        execution: { kind: 'exited', exitCode: 0, stdout: 'TGludXgK', stderr: '', changes: [] },
+      },
+    ])
+  })
+
+  it('an uncaptured run ends timed-out at its time limit and the processes it started are ended with it', () => {
+    expect(generated.cases.filter(entry => entry.name === 'uncaptured-time-limit')).toStrictEqual([
+      {
+        name: 'uncaptured-time-limit',
+        execution: { kind: 'timed-out', stdout: '', stderr: '', changes: [] },
+        paths: [{ path: 'run.sh' }],
+      },
+    ])
+  })
+
+  it('an uncaptured run starts the program a native target table names for a linux host', () => {
+    expect(generated.cases.filter(entry => entry.name === 'uncaptured-native-target-on-linux')).toStrictEqual([
+      {
+        name: 'uncaptured-native-target-on-linux',
+        execution: { kind: 'exited', exitCode: 0, stdout: 'TGludXgK', stderr: '', changes: [] },
+      },
+    ])
+  })
+})

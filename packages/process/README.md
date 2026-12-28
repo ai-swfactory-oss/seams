@@ -47,6 +47,16 @@ Changes come from a stat-only walk of `root` before and after the run.
 
 A failed run leaves its partial writes in `root`. When changed contents couldn't be read, the execution is `unread-changes`.
 
+## The node adapter without changes
+
+`createUncapturedNodeProcess({ root, host })`, from `@ai-swfactory-oss/process/node`, runs an invocation in place in `root` and looks for no changes. Use it for a program whose file writes you do not need back.
+
+- `changes` is always `[]`. This means that no change was looked for, not that none happened. The adapter takes no `files` port, never walks `root` and never reads a file to look for changes.
+- It runs the same on Linux and macOS. `host` only selects the entry of a native target table, and the adapter reads none of the facts itself.
+- The location, the working folder, the environment, stdin, the time limit, the endings and the not-started reasons are those of `createNodeProcess`.
+- No PATH is read. Resolve a bare program name before the call.
+- `input` describes the files the caller has already put in `root`. The adapter neither writes it into `root` nor compares it with `root`.
+
 ## The calling process's own exit code
 
 `OwnProcess` is a separate port for the process that is running, with one operation: `setExitCode(code)`. `Process` only runs other programs.

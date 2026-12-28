@@ -284,6 +284,58 @@
         "stderr": "",
         "changes": []
       }
+    },
+    {
+      "name": "uncaptured-run",
+      "execution": {
+        "kind": "exited",
+        "exitCode": 3,
+        "stdout": "b3V0",
+        "stderr": "ZXJy",
+        "changes": []
+      },
+      "paths": [
+        {
+          "path": "out.txt"
+        },
+        {
+          "path": "run.sh"
+        }
+      ]
+    },
+    {
+      "name": "uncaptured-on-linux",
+      "execution": {
+        "kind": "exited",
+        "exitCode": 0,
+        "stdout": "TGludXgK",
+        "stderr": "",
+        "changes": []
+      }
+    },
+    {
+      "name": "uncaptured-time-limit",
+      "execution": {
+        "kind": "timed-out",
+        "stdout": "",
+        "stderr": "",
+        "changes": []
+      },
+      "paths": [
+        {
+          "path": "run.sh"
+        }
+      ]
+    },
+    {
+      "name": "uncaptured-native-target-on-linux",
+      "execution": {
+        "kind": "exited",
+        "exitCode": 0,
+        "stdout": "TGludXgK",
+        "stderr": "",
+        "changes": []
+      }
     }
   ]
 }

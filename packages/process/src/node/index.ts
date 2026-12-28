@@ -183,3 +183,14 @@ export const createNodeProcess = (
     return { ...ending, stdout, stderr, changes: [...diff.changes, ...contentChanges(diff.contentPaths, snapshot.tree)] }
   },
 })
+
+export const createUncapturedNodeProcess = (data: { readonly root: string; readonly host: HostFacts }): Process => ({
+  execute: async invocation => {
+    const program = programOf(data.root, data.host, invocation)
+    if (program.kind === 'not-started') return program
+    const ran = await run(program, invocation)
+    if (ran.kind === 'not-started') return ran
+    const { ending, stdout, stderr } = ran
+    return { ...ending, stdout, stderr, changes: [] }
+  },
+})
