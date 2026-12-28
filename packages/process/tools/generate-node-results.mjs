@@ -1,7 +1,6 @@
 import {
   accessSync,
   constants,
-  copyFileSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -10,6 +9,7 @@ import {
   readlinkSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs'
@@ -58,7 +58,8 @@ const script = (root, text) => writeFileSync(join(root, 'run.sh'), text, { mode:
 
 const envSetup = root => {
   mkdirSync(join(root, 'sub'))
-  copyFileSync('/usr/bin/env', join(root, 'env'))
+
+  symlinkSync('/usr/bin/env', join(root, 'env'))
 }
 
 const CASES = [

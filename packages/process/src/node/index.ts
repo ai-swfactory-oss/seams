@@ -12,6 +12,8 @@ import { contentChanges, diffWalks, insidePathsOf, snapshotIncludeOf } from '../
 import type { Ending, Invocation, NotStarted, NotStartedReason, Process } from '../types'
 import { codeOf, walkRoot } from './walk'
 
+export { createNodeOwnProcess } from './own-process'
+
 type Target = { readonly kind: 'target'; readonly command: string; readonly cwd: string } | NotStarted
 
 type Ran = { readonly kind: 'ran'; readonly ending: Ending; readonly stdout: Uint8Array; readonly stderr: Uint8Array } | NotStarted

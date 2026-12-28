@@ -37,6 +37,13 @@
       "inputs": ["packages/process/src/**", "packages/process/tools/**", "packages/files/src/**"],
       "outputs": ["packages/process/tests/generated/node-results.json"],
       "tool": "node"
+    },
+    "process-own-exit-codes": {
+      "kind": "module",
+      "module": "packages/process/tools/generate-own-exit-codes.mjs",
+      "inputs": ["packages/process/src/**", "packages/process/tools/**"],
+      "outputs": ["packages/process/tests/generated/own-exit-codes.json"],
+      "tool": "node"
     }
   },
   "packages": {

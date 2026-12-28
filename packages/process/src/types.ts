@@ -65,6 +65,20 @@ export interface Process {
   readonly execute: (invocation: Invocation) => Promise<Execution>
 }
 
+export type ExitCode = number & { readonly __brand: 'ExitCode' }
+
+export type CheckedExitCode =
+  | { readonly kind: 'exit-code'; readonly exitCode: ExitCode }
+  | { readonly kind: 'invalid-exit-code'; readonly value: number }
+
+export interface OwnProcess {
+  readonly setExitCode: (code: ExitCode) => void
+}
+
+export interface OwnProcessState {
+  readonly exitCodes: readonly ExitCode[]
+}
+
 export interface InvocationJson {
   readonly program: ProgramIdentity
   readonly args: readonly string[]

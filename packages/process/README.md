@@ -42,6 +42,14 @@ Changes come from a stat-only walk of `root` before and after the run.
 
 A failed run leaves its partial writes in `root`. When changed contents couldn't be read, the execution is `unread-changes`.
 
+## The calling process's own exit code
+
+`OwnProcess` is a separate port for the process that is running, with one operation: `setExitCode(code)`. `Process` only runs other programs.
+
+- An `ExitCode` is an integer from 0 to 255. `EXIT_SUCCESS` is 0 and `EXIT_FAILURE` is 1. `exitCodeOf(value)` returns any other code, or `invalid-exit-code` with the value.
+- `createNodeOwnProcess()`, from `@ai-swfactory-oss/process/node`, sets `process.exitCode`. It never ends the process, which still ends on its own once its work is done. The last code set is the one reported.
+- `createMemoryOwnProcess({ exitCodes: [] })`, from `@ai-swfactory-oss/process/memory`, records every code in `state().exitCodes`, in call order.
+
 ## Licence
 
 MIT

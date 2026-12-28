@@ -1,6 +1,8 @@
 import { executionFromJson, invocationCall, invocationKey, invocationToJson, isPathPackage, repeatedInputPath } from '../domain/json'
 import type { ExecutionJson, InvocationJson, Process, ProcessEntryJson, ProcessState } from '../types'
 
+export { createMemoryOwnProcess, type MemoryOwnProcess } from './own-process'
+
 export class UnknownInvocationError extends Error {
   constructor(readonly invocation: InvocationJson) {
     super(`no entry for ${invocationCall(invocation)}`)

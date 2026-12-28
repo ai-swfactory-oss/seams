@@ -3,12 +3,15 @@ export { executionFromJson, executionToJson, invocationFromJson, invocationToJso
 export { checkLocation } from './domain/location'
 export { type Launch, launchRefusal, UserNamespacesUnavailableError } from './domain/namespace'
 export { applyBackPlan, type ApplyStep, changesFromUpper, type OverlayChange, type UpperEntry } from './domain/overlay'
+export { EXIT_FAILURE, EXIT_SUCCESS, exitCodeOf } from './exit-code'
 export type {
+  CheckedExitCode,
   CheckedInvocation,
   CheckedLocation,
   Ending,
   Execution,
   ExecutionJson,
+  ExitCode,
   Invocation,
   InvocationJson,
   Location,
@@ -18,6 +21,8 @@ export type {
   NotStarted,
   NotStartedReason,
   OverlayChangeJson,
+  OwnProcess,
+  OwnProcessState,
   ParsedProcessState,
   Process,
   ProcessEntryJson,
