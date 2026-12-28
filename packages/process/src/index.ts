@@ -1,22 +1,25 @@
-export { captureFor, type CaptureMode, type HostFacts } from './domain/capture'
-export { executionFromJson, executionToJson, invocationFromJson, invocationToJson, parseProcessState } from './domain/json'
-export { checkLocation } from './domain/location'
-export { type Launch, launchRefusal, UserNamespacesUnavailableError } from './domain/namespace'
-export { applyBackPlan, type ApplyStep, changesFromUpper, type OverlayChange, type UpperEntry } from './domain/overlay'
+export { captureFor, type CaptureMode, type HostFacts } from './capture'
 export { EXIT_FAILURE, EXIT_SUCCESS, exitCodeOf } from './exit-code'
 export { libcOf } from './libc'
+export { type Launch, launchRefusal, type NamespaceVerdict } from './namespace'
+export { applyBackPlan, type ApplyStep, changesFromUpper, type OverlayChange, type UpperEntry } from './overlay'
 export type {
-  CheckedExitCode,
-  CheckedInvocation,
-  CheckedLocation,
   Ending,
   Execution,
+  ExecutionContentRefusal,
   ExecutionJson,
+  ExecutionRefusal,
   ExitCode,
+  InvalidExitCode,
+  InvalidOutput,
+  InvalidProcessState,
+  InvalidStdin,
   Invocation,
   InvocationJson,
+  InvocationRefusal,
   Location,
   LocationRefusal,
+  MissingField,
   ModuleEntryLocation,
   NativeTargetsLocation,
   NotStarted,
@@ -24,11 +27,14 @@ export type {
   OverlayChangeJson,
   OwnProcess,
   OwnProcessState,
-  ParsedProcessState,
+  PathProgramIdentity,
   Process,
   ProcessEntryJson,
   ProcessState,
-  ProcessStateRefusal,
+  ProcessStateError,
   ProgramIdentity,
+  RecordedExecution,
+  RepeatedInputPath,
   Streams,
+  UnknownInvocation,
 } from './types'

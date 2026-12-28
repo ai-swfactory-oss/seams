@@ -1,2 +1,12 @@
-export { parseRandomState } from './domain/state'
-export type { Random, RandomState } from './types'
+export { parseRandomState } from './state'
+export type {
+  ByteCount,
+  ByteCountRefusal,
+  Random,
+  RandomState,
+  RandomStateRefusal,
+  RandomUnavailable,
+  SeededRandomState,
+  UnavailableRandomState,
+} from './types'
+export { parseByteCount, UUID_BYTE_COUNT } from './types'

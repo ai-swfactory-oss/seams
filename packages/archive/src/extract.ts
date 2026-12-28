@@ -1,7 +1,7 @@
 import { type Change, joinPath, normalisePath, type TreeEntry } from '@ai-swfactory-oss/files'
 
-import { unpackTar } from './tar'
 import type { Extracted } from './types'
+import { unpackTar } from './untar'
 
 const changeOf = (at: string, entry: TreeEntry): Change => {
   const path = joinPath(at, entry.path)
@@ -18,8 +18,9 @@ const changeOf = (at: string, entry: TreeEntry): Change => {
 }
 
 export const extractTar = (bytes: Uint8Array, at: string): Extracted => {
-  const root = normalisePath(at)
-  if (root === undefined) return { kind: 'malformed', reason: 'invalid-path', offset: 0 }
+  const normalised = normalisePath(at)
+  if (!normalised.ok) return { kind: 'malformed', reason: 'invalid-path', offset: 0 }
+  const root = normalised.value
   const unpacked = unpackTar(bytes)
   if (unpacked.kind !== 'tree') return unpacked
   const entries = unpacked.tree.entries.map(entry => changeOf(root, entry))

@@ -33,9 +33,6 @@
       "node"
     ],
     "composite": true,
-    "customConditions": [
-      "source"
-    ],
     "declaration": true,
     "declarationMap": true,
     "outDir": "dist",

@@ -6,30 +6,28 @@ CheckedTree: type CheckedTree = { readonly kind: 'tree'; readonly tree: Tree; } 
 DirectoryEntry: interface DirectoryEntry { readonly path: string; readonly kind: 'directory'; }
 DuplicatePath: interface DuplicatePath { readonly kind: 'duplicate-path'; readonly path: string; }
 FailedChange: type FailedChange = { readonly kind: 'failed'; readonly reason: KnownChangeFailure; } | { readonly code: string; readonly kind: 'failed'; readonly reason: 'unrecognised'; };
-FileEntry: interface FileEntry { readonly path: string; readonly kind: 'file'; readonly content: Uint8Array; readonly executable: boolean; readonly links?: number; }
-Files: interface Files { readonly snapshot: (selection: Selection) => Promise<Snapshot>; readonly apply: (changes: readonly Change[]) => Promise<readonly ChangeOutcome[]>; readonly readLines: (path: string, options: { readonly signal: AbortSignal; }) => AsyncIterable<string>; readonly writeLine: (path: string, line: string) => Promise<WriteLineOutcome>; }
+FileEntry: interface FileEntry { readonly path: string; readonly kind: 'file'; readonly content: Uint8Array; readonly executable: boolean; readonly links: number; }
+Files: interface Files { readonly snapshot: (selection: Selection) => Promise<Snapshot>; readonly apply: (changes: readonly Change[]) => Promise<readonly ChangeOutcome[]>; readonly readLines: (path: string, options: { readonly signal: AbortSignal; }) => AsyncIterable<PipeLine>; readonly writeLine: (path: string, line: string) => Promise<WriteLineOutcome>; }
+InvalidContent: interface InvalidContent { readonly kind: 'invalid-content'; readonly path: string; }
+InvalidPath: interface InvalidPath { readonly kind: 'invalid-path'; readonly path: string; }
 KnownChangeFailure: type KnownChangeFailure = 'invalid-path' | 'not-found' | 'not-a-directory' | 'is-a-directory' | 'exists' | 'permission-denied' | 'unsupported';
+MalformedChangesJson: interface MalformedChangesJson { readonly kind: 'malformed-changes-json'; readonly at: string; }
+MalformedTreeJson: interface MalformedTreeJson { readonly kind: 'malformed-tree-json'; readonly at: string; }
 NonEmptyDirectory: interface NonEmptyDirectory { readonly kind: 'non-empty-directory'; readonly path: string; }
 PipeEntry: interface PipeEntry { readonly path: string; readonly kind: 'pipe'; }
+PipeLine: type PipeLine = { readonly kind: 'line'; readonly text: string; } | FailedChange;
 Selection: interface Selection { readonly root: string; readonly include: readonly string[]; readonly exclude: readonly string[]; }
 Snapshot: type Snapshot = { readonly kind: 'snapshot'; readonly tree: Tree; } | FailedChange;
 SymlinkEntry: interface SymlinkEntry { readonly path: string; readonly kind: 'symlink'; readonly target: string; }
 Tree: interface Tree { readonly entries: readonly TreeEntry[]; }
 TreeEntry: type TreeEntry = FileEntry | SymlinkEntry | DirectoryEntry | PipeEntry;
-TreeEntryJson: type TreeEntryJson = { readonly content: string; readonly executable: boolean; readonly kind: 'file'; readonly links?: number; readonly path: string; } | SymlinkEntry | DirectoryEntry | PipeEntry;
+TreeEntryJson: type TreeEntryJson = { readonly content: string; readonly executable: boolean; readonly kind: 'file'; readonly links: number; readonly path: string; } | SymlinkEntry | DirectoryEntry | PipeEntry;
 TreeJson: interface TreeJson { readonly entries: readonly TreeEntryJson[]; }
 TreeOfEntries: type TreeOfEntries = CheckedTree | { readonly kind: 'not-a-directory'; readonly path: string; };
-WriteLineOutcome: type WriteLineOutcome = { readonly kind: 'written'; } | { readonly kind: 'no-reader'; } | { readonly kind: 'failed'; readonly reason: 'not-a-pipe'; };
-changesFromJson: const changesFromJson: (json: readonly ChangeJson[]) => Change[]
-changesToJson: const changesToJson: (changes: readonly Change[]) => ChangeJson[]
+TreeRefusal: type TreeRefusal = NonEmptyDirectory | DuplicatePath | InvalidContent;
+WriteLineOutcome: type WriteLineOutcome = { readonly kind: 'written'; } | { readonly kind: 'no-reader'; } | { readonly kind: 'failed'; readonly reason: 'not-a-pipe'; } | FailedChange;
 comparePaths: const comparePaths: (a: string, b: string) => number
-contentIntegrity: const contentIntegrity: (content: Uint8Array) => Promise<string>
 escapeGlob: const escapeGlob: (path: string) => string
 joinPath: const joinPath: (directory: string, name: string) => string
-normalisePath: const normalisePath: (path: string) => string | undefined
-parseChangesJson: const parseChangesJson: (value: unknown) => ChangeJson[] | undefined
-parseTreeJson: const parseTreeJson: (value: unknown) => TreeJson | undefined
-treeDigest: const treeDigest: (tree: Tree) => Promise<string>
-treeFromJson: const treeFromJson: (json: TreeJson) => CheckedTree
+normalisePath: const normalisePath: (path: string) => Result<string, InvalidPath>
 treeOfEntries: const treeOfEntries: (entries: Iterable<TreeEntry>) => TreeOfEntries
-treeToJson: const treeToJson: (tree: Tree) => TreeJson

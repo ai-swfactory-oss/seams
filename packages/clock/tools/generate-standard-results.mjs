@@ -8,8 +8,6 @@ const OUTPUT = join(PACKAGE, 'tests', 'generated', 'standard-results.json')
 const WAIT = 5
 const READINGS = 100
 
-// The output is written already in the repository formatter's layout (print width 140), so formatting it changes nothing.
-// A numbers-only array is laid out as a fill: as many `item,` pieces per line as fit, the final item without a comma.
 const PRINT_WIDTH = 140
 const READINGS_INDENT = ' '.repeat(6)
 const READINGS_CLOSE_INDENT = ' '.repeat(4)

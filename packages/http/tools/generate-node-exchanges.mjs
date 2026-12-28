@@ -49,7 +49,10 @@ const answer = (status, headers, body) => response => {
 const { generateHttpExchanges } = await import(join(PACKAGE, 'dist', 'generate', 'index.js'))
 const { createNodeHttp } = await import(join(PACKAGE, 'dist', 'node', 'index.js'))
 
-const exchanged = async requests => generateHttpExchanges({ requests }, { ports: { http: createNodeHttp() } })
+const exchanged = async requests => {
+  const generated = await generateHttpExchanges({ requests }, { ports: { http: createNodeHttp() } })
+  return generated.ok ? generated.value : { invalidRequest: generated.error }
+}
 
 const request = (method, url, headers, body, timeLimitMs = LIMIT) => ({ method, url, headers, body: base64(body), timeLimitMs })
 

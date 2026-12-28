@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { FailedChange } from '@ai-swfactory-oss/files'
 
 import { childPathOf, type StatEntry } from '../domain/in-place'
+import { err, ok, type Result } from '../domain/result'
 
 type WalkResult = { readonly kind: 'walked'; readonly entries: readonly StatEntry[] } | FailedChange
 
@@ -17,17 +18,34 @@ interface StatFacts {
   readonly mtimeMs: number
 }
 
-export const codeOf = (caught: unknown): string => {
-  if (typeof caught !== 'object') return 'unknown'
-  if (caught === null) return 'unknown'
+export interface NotAnErrno {
+  readonly kind: 'not-an-errno'
+}
+
+const NOT_AN_ERRNO: NotAnErrno = { kind: 'not-an-errno' }
+
+export const codeOf = (caught: unknown): Result<string, NotAnErrno> => {
+  if (typeof caught !== 'object') return err(NOT_AN_ERRNO)
+  if (caught === null) return err(NOT_AN_ERRNO)
   if ('code' in caught) {
     const { code } = caught
-    return typeof code === 'string' ? code : 'unknown'
+    if (typeof code === 'string') return ok(code)
   }
+  return err(NOT_AN_ERRNO)
+}
+
+export const codeTextOf = (code: Result<string, NotAnErrno>): string => {
+  if (code.ok) return code.value
   return 'unknown'
 }
 
-const failureOf = (caught: unknown): FailedChange => ({ kind: 'failed', reason: 'unrecognised', code: codeOf(caught) })
+const failureOf = (code: Result<string, NotAnErrno>): FailedChange => ({
+  kind: 'failed',
+  reason: 'unrecognised',
+  code: codeTextOf(code),
+})
+
+const failedBy = (caught: unknown): FailedChange => failureOf(codeOf(caught))
 
 const entriesOf = (path: string, stats: StatFacts): StatEntry[] => {
   const facts = { path, size: stats.size, mtimeMs: stats.mtimeMs, executable: (stats.mode & 0o100) !== 0 }
@@ -41,13 +59,23 @@ const entriesOf = (path: string, stats: StatFacts): StatEntry[] => {
 type Listed = { readonly kind: 'listed'; readonly names: readonly string[] } | FailedChange
 type Stated = { readonly kind: 'stated'; readonly stats: StatFacts } | FailedChange
 
+const listedOf = (root: string, directory: string): Promise<Listed> =>
+  Promise.resolve(directory)
+    .then(path => readdir(join(root, path)))
+    .then((names): Listed => ({ kind: 'listed', names }), failedBy)
+
+const statedOf = (root: string, entry: string): Promise<Stated> =>
+  Promise.resolve(entry)
+    .then(path => lstat(join(root, path)))
+    .then((stats): Stated => ({ kind: 'stated', stats }), failedBy)
+
 const walkDirectory = async (root: string, directory: string): Promise<WalkResult> => {
-  const listed = await readdir(join(root, directory)).then((names): Listed => ({ kind: 'listed', names }), failureOf)
+  const listed = await listedOf(root, directory)
   if (listed.kind === 'failed') return listed
   const entries: StatEntry[] = []
   for (const name of listed.names) {
     const path = childPathOf(directory, name)
-    const stated = await lstat(join(root, path)).then((stats): Stated => ({ kind: 'stated', stats }), failureOf)
+    const stated = await statedOf(root, path)
     if (stated.kind === 'failed') return stated
     entries.push(...entriesOf(path, stated.stats))
     if (stated.stats.isDirectory()) {

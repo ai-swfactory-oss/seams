@@ -1,8 +1,9 @@
 import { concatBytes } from '@ai-swfactory-oss/bytes'
+import { ok, type Result } from '@ai-swfactory-oss/fp'
 
 import { crc32 } from './crc32'
 import { deflateRaw, inflateRaw } from './deflate'
-import type { GzipFailure, Inflated } from './types'
+import type { DeflateFailed, GzipFailure, Inflated } from './types'
 
 const HEADER = new Uint8Array([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff])
 
@@ -22,8 +23,11 @@ const readLittleEndian = (bytes: Uint8Array, at: number): number =>
 
 const malformed = (reason: GzipFailure): Inflated => ({ kind: 'malformed', reason })
 
-export const gzip = async (bytes: Uint8Array): Promise<Uint8Array> =>
-  concatBytes([HEADER, await deflateRaw(bytes), littleEndian(crc32(bytes)), littleEndian(bytes.length >>> 0)])
+export const gzip = async (bytes: Uint8Array): Promise<Result<Uint8Array, DeflateFailed>> => {
+  const deflated = await deflateRaw(bytes)
+  if (!deflated.ok) return deflated
+  return ok(concatBytes([HEADER, deflated.value, littleEndian(crc32(bytes)), littleEndian(bytes.length >>> 0)]))
+}
 
 const afterText = (bytes: Uint8Array, from: number): number => {
   const end = bytes.indexOf(0, from)
@@ -39,7 +43,7 @@ const bodyStart = (bytes: Uint8Array, flags: number): number => {
   return at
 }
 
-export const gunzip = async (bytes: Uint8Array, limit: number = Number.POSITIVE_INFINITY): Promise<Inflated> => {
+export const gunzip = async (bytes: Uint8Array, limit: number): Promise<Inflated> => {
   if (bytes.length < HEADER.length + TRAILER) return malformed('truncated')
   if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return malformed('not-gzip')
   const flags = bytes[3] ?? 0

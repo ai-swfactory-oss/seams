@@ -6,11 +6,7 @@ settings:
 
 importers:
 
-  .:
-    devDependencies:
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.2
+  .: {}
 
   packages/archive:
     dependencies:
@@ -20,10 +16,21 @@ importers:
       '@ai-swfactory-oss/files':
         specifier: workspace:*
         version: link:../files
+      '@ai-swfactory-oss/fp':
+        specifier: 2.0.0
+        version: 2.0.0
 
-  packages/bytes: {}
+  packages/bytes:
+    dependencies:
+      '@ai-swfactory-oss/fp':
+        specifier: 2.0.0
+        version: 2.0.0
 
-  packages/clock: {}
+  packages/clock:
+    dependencies:
+      '@ai-swfactory-oss/fp':
+        specifier: 2.0.0
+        version: 2.0.0
 
   packages/content-store:
     dependencies:
@@ -36,10 +43,9 @@ importers:
       '@ai-swfactory-oss/bytes':
         specifier: workspace:*
         version: link:../bytes
-    devDependencies:
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.2
+      '@ai-swfactory-oss/fp':
+        specifier: 2.0.0
+        version: 2.0.0
 
   packages/host: {}
 
@@ -48,9 +54,15 @@ importers:
       '@ai-swfactory-oss/bytes':
         specifier: workspace:*
         version: link:../bytes
+      '@ai-swfactory-oss/fp':
+        specifier: 2.0.0
+        version: 2.0.0
 
   packages/ids:
     dependencies:
+      '@ai-swfactory-oss/fp':
+        specifier: 2.0.0
+        version: 2.0.0
       '@ai-swfactory-oss/random':
         specifier: workspace:*
         version: link:../random
@@ -66,9 +78,6 @@ importers:
 
   packages/process:
     dependencies:
-      '@ai-swfactory-oss/archive':
-        specifier: workspace:*
-        version: link:../archive
       '@ai-swfactory-oss/bytes':
         specifier: workspace:*
         version: link:../bytes
@@ -78,96 +87,44 @@ importers:
       '@ai-swfactory-oss/fp':
         specifier: 2.0.0
         version: 2.0.0
-    devDependencies:
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.2
 
-  packages/random: {}
+  packages/random:
+    dependencies:
+      '@ai-swfactory-oss/fp':
+        specifier: 2.0.0
+        version: 2.0.0
 
-  packages/seams:
-    devDependencies:
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.2
+  packages/seams: {}
 
-  packages/seams-archive:
-    devDependencies:
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.2
+  packages/seams-archive: {}
 
-  packages/seams-host:
-    devDependencies:
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.2
+  packages/seams-host: {}
 
-  packages/seams-http-server:
-    devDependencies:
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.2
+  packages/seams-http-server: {}
 
-  packages/seams-lint-kit:
-    devDependencies:
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.2
+  packages/seams-lint-kit: {}
 
-  packages/seams-logger:
-    devDependencies:
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.2
+  packages/seams-logger: {}
 
-  packages/seams-module:
-    devDependencies:
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.2
+  packages/seams-module: {}
 
-  packages/seams-node-runtime:
-    devDependencies:
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.2
+  packages/seams-node-runtime: {}
 
-  packages/seams-process:
-    devDependencies:
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.2
+  packages/seams-process: {}
 
-  packages/seams-tool-runner:
-    devDependencies:
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.2
+  packages/seams-tool-runner: {}
 
   packages/terminal:
-    devDependencies:
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.2
+    dependencies:
+      '@ai-swfactory-oss/fp':
+        specifier: 2.0.0
+        version: 2.0.0
 
 packages:
 
   '@ai-swfactory-oss/fp@2.0.0':
     resolution: {integrity: sha512-lRpN6fQkzv63kZM93g/JVbwaJjUM+Qrb1U4WS85HlepiYipWa7+cIkHWxSlyRZLqzh1dOt0cGSDPa1YJ/pjERQ==, tarball: https://npm.pkg.github.com/download/@ai-swfactory-oss/fp/2.0.0/7b3a15c2982264e79cbaed97f7c53b761a1a6381}
 
-  '@types/node@24.19.2':
-    resolution: {integrity: sha512-93d49wCWJkCyN87MxLpNN6KXPCwFw7bVUg79mGUV1OS40JGWwVCr8n61DXCSqz7CV6/VfPkb7xec7uP2M+QHWQ==}
-
-  undici-types@7.24.6:
-    resolution: {integrity: sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg==}
-
 snapshots:
 
   '@ai-swfactory-oss/fp@2.0.0': {}
-
-  '@types/node@24.19.2':
-    dependencies:
-      undici-types: 7.24.6
-
-  undici-types@7.24.6: {}

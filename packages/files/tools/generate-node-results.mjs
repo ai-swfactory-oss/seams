@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -12,7 +12,7 @@ const OUTPUT = join(PACKAGE, 'tests', 'generated', 'node-results.json')
 const run = promisify(execFile)
 
 const base64 = text => Buffer.from(text, 'utf8').toString('base64')
-const file = (path, text, executable = false) => ({ path, kind: 'file', content: base64(text), executable })
+const file = (path, text, executable = false) => ({ path, kind: 'file', content: base64(text), executable, links: 1 })
 const write = (path, text, executable = false) => ({ kind: 'write', path, content: base64(text), executable })
 
 const SETUP = {
@@ -128,8 +128,18 @@ const noReader = await inFreshRoot(async root => {
   return createNodeFiles({ root }).writeLine('events', 'dropped')
 })
 
+const unreadable = await inFreshRoot(async root => {
+  mkdirSync(join(root, 'locked'))
+  chmodSync(join(root, 'locked'), 0o000)
+  try {
+    return await createNodeFiles({ root }).apply([write('locked/x.txt', 'x')])
+  } finally {
+    chmodSync(join(root, 'locked'), 0o755)
+  }
+})
+
 mkdirSync(dirname(OUTPUT), { recursive: true })
-const text = JSON.stringify({ cases, pipe: { reading, noReader } }, null, 2).replace(
+const text = JSON.stringify({ cases, pipe: { reading, noReader }, unreadable }, null, 2).replace(
   /\[\n\s+("[^"\n]*"(?:,\n\s+"[^"\n]*")*)\n\s*\]/gu,
   (_, items) => `[${items.split(/,\n\s+/u).join(', ')}]`,
 )

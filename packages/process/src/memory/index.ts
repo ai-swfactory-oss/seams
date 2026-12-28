@@ -1,66 +1,99 @@
-import { executionFromJson, invocationCall, invocationKey, invocationToJson, isPathPackage, repeatedInputPath } from '../domain/json'
-import type { ExecutionJson, InvocationJson, Process, ProcessEntryJson, ProcessState } from '../types'
+import { invocationKey } from '../invocation-key'
+import { executionFromJson, invocationToJson, isConsistentInput, pathProgramOf, repeatedInputPath } from '../json'
+import type {
+  Execution,
+  ExecutionContentRefusal,
+  InvocationJson,
+  PathProgramIdentity,
+  Process,
+  ProcessState,
+  RecordedExecution,
+  RepeatedInputPath,
+  UnknownInvocation,
+} from '../types'
 
 export { createMemoryOwnProcess, type MemoryOwnProcess } from './own-process'
 
-export class UnknownInvocationError extends Error {
-  constructor(readonly invocation: InvocationJson) {
-    super(`no entry for ${invocationCall(invocation)}`)
-    this.name = 'UnknownInvocationError'
-  }
+export interface DuplicateInvocation {
+  readonly kind: 'duplicate-invocation'
+  readonly invocation: InvocationJson
 }
 
-export class DuplicateInvocationError extends Error {
-  constructor(readonly invocation: InvocationJson) {
-    super(`two entries for ${invocationCall(invocation)}`)
-    this.name = 'DuplicateInvocationError'
-  }
+export interface InvalidState {
+  readonly kind: 'invalid-state'
+  readonly at: string
 }
 
-export class PathProgramIdentityError extends Error {
-  constructor(readonly invocation: InvocationJson) {
-    super(`program identity names a path, not a package: ${invocation.program.package}@${invocation.program.version}`)
-    this.name = 'PathProgramIdentityError'
-  }
-}
+export type MemoryProcessError = UnknownInvocation | DuplicateInvocation | PathProgramIdentity | RepeatedInputPath | InvalidState
 
-export class RepeatedInputPathError extends Error {
-  constructor(
-    readonly invocation: InvocationJson,
-    readonly path: string,
-  ) {
-    super(`the input tree holds two entries at ${path}`)
-    this.name = 'RepeatedInputPathError'
-  }
-}
+export type MemoryProcessRefusal = Exclude<MemoryProcessError, UnknownInvocation>
 
 export interface MemoryProcess extends Process {
   readonly state: () => ProcessState
 }
 
-const namesAPath = (entry: ProcessEntryJson): boolean => isPathPackage(entry.invocation.program.package)
+export type CreatedMemoryProcess = { readonly kind: 'process'; readonly process: MemoryProcess } | MemoryProcessRefusal
 
-export const createMemoryProcess = (state: ProcessState): MemoryProcess => {
-  for (const entry of state.entries) {
-    if (namesAPath(entry)) throw new PathProgramIdentityError(entry.invocation)
+type Table = { readonly kind: 'table'; readonly table: ReadonlyMap<string, RecordedExecution> } | MemoryProcessRefusal
+
+const executionFieldOf = (refusal: ExecutionContentRefusal): string => {
+  switch (refusal.kind) {
+    case 'invalid-output':
+      return refusal.stream
+    case 'invalid-content':
+      return 'changes'
   }
-  const table = new Map<string, ExecutionJson>()
-  for (const entry of state.entries) {
+}
+
+const tableOf = (state: ProcessState): Table => {
+  const table = new Map<string, RecordedExecution>()
+  for (const [index, entry] of state.entries.entries()) {
+    const at = `entries[${index.toString(10)}]`
+    const program = pathProgramOf(entry.invocation.program, `${at}.invocation.program`)
+    if (!program.ok) return program.error
     const repeated = repeatedInputPath(entry.invocation)
-    if (repeated !== undefined) throw new RepeatedInputPathError(entry.invocation, repeated)
+    if (repeated.kind === 'repeated') return { kind: 'repeated-input-path', invocation: entry.invocation, path: repeated.path }
+    if (!isConsistentInput(entry.invocation.input)) return { kind: 'invalid-state', at: `${at}.invocation.input` }
     const key = invocationKey(entry.invocation)
-    if (table.has(key)) throw new DuplicateInvocationError(entry.invocation)
-    table.set(key, entry.execution)
+    if (table.has(key)) return { kind: 'duplicate-invocation', invocation: entry.invocation }
+    const execution = executionFromJson(entry.execution)
+    if (!execution.ok) return { kind: 'invalid-state', at: `${at}.execution.${executionFieldOf(execution.error)}` }
+    table.set(key, execution.value)
   }
+  return { kind: 'table', table }
+}
+
+type Recorded = { readonly kind: 'found'; readonly execution: RecordedExecution } | { readonly kind: 'absent' }
+
+const ABSENT: Recorded = { kind: 'absent' }
+
+const recordedAt = (table: ReadonlyMap<string, RecordedExecution>, key: string): Recorded =>
+  [...table].reduce<Recorded>(
+    (found, [held, execution]) => (found.kind === 'absent' && held === key ? { kind: 'found', execution } : found),
+    ABSENT,
+  )
+
+const executionOf = (table: ReadonlyMap<string, RecordedExecution>, json: InvocationJson): Execution => {
+  const repeated = repeatedInputPath(json)
+  if (repeated.kind === 'repeated') return { kind: 'repeated-input-path', invocation: json, path: repeated.path }
+  const recorded = recordedAt(table, invocationKey(json))
+  switch (recorded.kind) {
+    case 'found':
+      return recorded.execution
+    case 'absent':
+      return { kind: 'unknown-invocation', invocation: json }
+  }
+}
+
+export const createMemoryProcess = (state: ProcessState): CreatedMemoryProcess => {
+  const built = tableOf(state)
+  if (built.kind !== 'table') return built
+  const { table } = built
   return {
-    execute: invocation => {
-      const json = invocationToJson(invocation)
-      const repeated = repeatedInputPath(json)
-      if (repeated !== undefined) return Promise.reject(new RepeatedInputPathError(json, repeated))
-      const execution = table.get(invocationKey(json))
-      if (execution === undefined) return Promise.reject(new UnknownInvocationError(json))
-      return Promise.resolve(executionFromJson(execution))
+    kind: 'process',
+    process: {
+      execute: invocation => Promise.resolve(executionOf(table, invocationToJson(invocation))),
+      state: () => state,
     },
-    state: () => state,
   }
 }

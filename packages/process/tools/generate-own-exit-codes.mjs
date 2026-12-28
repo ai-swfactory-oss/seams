@@ -12,7 +12,7 @@ const say = text => process.stdout.write(`${text}\n`)
 
 const mint = async value => {
   const { exitCodeOf } = await import(join(PACKAGE, 'dist', 'index.js'))
-  return exitCodeOf(value).exitCode
+  return exitCodeOf(value).value
 }
 
 const nodeOwnProcess = async () => {

@@ -1,8 +1,4 @@
-export { contentIntegrity, treeDigest } from './domain/digest'
-export { type TreeOfEntries, treeOfEntries } from './domain/entries'
-export { escapeGlob } from './domain/glob'
-export { changesFromJson, changesToJson, parseChangesJson, parseTreeJson, treeFromJson, treeToJson } from './domain/json'
-export { comparePaths, joinPath, normalisePath } from './domain/path'
+export { comparePaths, escapeGlob, joinPath, normalisePath, type TreeOfEntries, treeOfEntries } from './paths'
 export type {
   Change,
   ChangeFailure,
@@ -14,9 +10,14 @@ export type {
   FailedChange,
   FileEntry,
   Files,
+  InvalidContent,
+  InvalidPath,
   KnownChangeFailure,
+  MalformedChangesJson,
+  MalformedTreeJson,
   NonEmptyDirectory,
   PipeEntry,
+  PipeLine,
   Selection,
   Snapshot,
   SymlinkEntry,
@@ -24,5 +25,6 @@ export type {
   TreeEntry,
   TreeEntryJson,
   TreeJson,
+  TreeRefusal,
   WriteLineOutcome,
 } from './types'

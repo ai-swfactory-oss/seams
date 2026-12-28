@@ -1,3 +1,5 @@
+import type { ByteCount } from '../types'
+
 const GOLDEN_GAMMA = 0x9e3779b9
 
 const wordAt = (seed: number, index: number): number => {
@@ -7,15 +9,10 @@ const wordAt = (seed: number, index: number): number => {
   return (z ^ (z >>> 15)) >>> 0
 }
 
-export const byteCount = (count: number): number => (Number.isInteger(count) && count > 0 ? count : 0)
-
-export const streamBytes = (seed: number, from: number, count: number): Uint8Array => {
-  const out = new Uint8Array(byteCount(count))
+export const streamBytes = (seed: number, from: number, count: ByteCount): Uint8Array => {
   const word = seed >>> 0
-  for (let offset = 0; offset < out.length; offset += 1) {
+  return Uint8Array.from({ length: count }, (_, offset) => {
     const position = from + offset
-    const shift = (position % 4) * 8
-    out[offset] = (wordAt(word, Math.floor(position / 4)) >>> shift) & 0xff
-  }
-  return out
+    return (wordAt(word, Math.floor(position / 4)) >>> ((position % 4) * 8)) & 0xff
+  })
 }

@@ -9,25 +9,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -59,25 +63,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -199,25 +207,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -249,25 +261,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -333,25 +349,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -383,25 +403,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -437,25 +461,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -553,25 +581,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -746,25 +778,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -809,25 +845,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -957,25 +997,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -1020,25 +1064,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -1168,25 +1216,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -1229,25 +1281,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -1377,25 +1433,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -1438,25 +1498,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -1586,25 +1650,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -1648,25 +1716,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -1796,25 +1868,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -1857,25 +1933,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -2005,25 +2085,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -2068,25 +2152,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -2216,25 +2304,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -2279,25 +2371,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -2427,25 +2523,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -2490,25 +2590,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -2638,25 +2742,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -2700,25 +2808,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -2848,25 +2960,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -2910,25 +3026,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -3058,25 +3178,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -3120,25 +3244,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -3268,25 +3396,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -3330,25 +3462,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -3478,25 +3614,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -3539,25 +3679,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -3687,25 +3831,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -3749,25 +3897,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -3897,25 +4049,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -3959,25 +4115,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -4107,25 +4267,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -4169,25 +4333,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -4317,25 +4485,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -4373,25 +4545,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -4524,25 +4700,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -4586,25 +4766,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -4740,25 +4924,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -4800,25 +4988,29 @@
               "path": "src/a.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGEgPSAxCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/a.spec.ts",
               "kind": "file",
               "content": "YSBzcGVjCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "src/deep/b.ts",
               "kind": "file",
               "content": "ZXhwb3J0IGNvbnN0IGIgPSAyCg==",
-              "executable": false
+              "executable": false,
+              "links": 1
             },
             {
               "path": "bin/run",
               "kind": "file",
               "content": "IyEvYmluL3NoCmVjaG8gcnVuCg==",
-              "executable": true
+              "executable": true,
+              "links": 1
             },
             {
               "path": "link",
@@ -4949,11 +5141,30 @@
           "kind": "written"
         }
       ],
-      "lines": ["first", "second", "third"],
+      "lines": [
+        {
+          "kind": "line",
+          "text": "first"
+        },
+        {
+          "kind": "line",
+          "text": "second"
+        },
+        {
+          "kind": "line",
+          "text": "third"
+        }
+      ],
       "ended": true
     },
     "noReader": {
       "kind": "no-reader"
     }
-  }
+  },
+  "unreadable": [
+    {
+      "kind": "failed",
+      "reason": "permission-denied"
+    }
+  ]
 }

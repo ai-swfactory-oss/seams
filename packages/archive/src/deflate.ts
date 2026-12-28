@@ -1,8 +1,42 @@
 import { concatBytes } from '@ai-swfactory-oss/bytes'
+import { err, fromPromise, ok, type Result } from '@ai-swfactory-oss/fp'
 
-import type { Inflated, TooLarge } from './types'
+import type { DeflateFailed, Inflated, TooLarge } from './types'
 
-type Streamed = { readonly kind: 'bytes'; readonly bytes: Uint8Array } | { readonly kind: 'failed' } | TooLarge
+interface StreamFailed {
+  readonly kind: 'failed'
+}
+
+type Streamed = { readonly kind: 'bytes'; readonly bytes: Uint8Array } | StreamFailed | TooLarge
+
+const STREAM_FAILED: StreamFailed = { kind: 'failed' }
+
+const streamFailed = (): StreamFailed => STREAM_FAILED
+
+const chunkOf = (chunk: unknown): Result<Uint8Array, StreamFailed> => {
+  if (chunk instanceof Uint8Array) return ok(chunk)
+  return err(STREAM_FAILED)
+}
+
+const collected = async (stream: CompressionStream | DecompressionStream, limit: number): Promise<Streamed> => {
+  const reader = stream.readable.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const read = await fromPromise(reader.read(), streamFailed)
+    if (!read.ok) return read.error
+    if (read.value.done) return { kind: 'bytes', bytes: concatBytes(chunks) }
+    const chunk = chunkOf(read.value.value)
+    if (!chunk.ok) return chunk.error
+    total += chunk.value.byteLength
+    if (total > limit) {
+      const cancelled = await fromPromise(reader.cancel(), streamFailed)
+      if (!cancelled.ok) return cancelled.error
+      return { kind: 'too-large', limit }
+    }
+    chunks.push(chunk.value)
+  }
+}
 
 const streamed = async (bytes: Uint8Array, stream: CompressionStream | DecompressionStream, limit: number): Promise<Streamed> => {
   const writer = stream.writable.getWriter()
@@ -13,38 +47,18 @@ const streamed = async (bytes: Uint8Array, stream: CompressionStream | Decompres
       () => undefined,
       () => undefined,
     )
-  const reader = stream.readable.getReader()
-  const chunks: Uint8Array[] = []
-  let total = 0
-  try {
-    for (;;) {
-      const read: { readonly done: boolean; readonly value?: unknown } = await reader.read()
-      if (read.done) break
-      const { value } = read
-      if (!(value instanceof Uint8Array)) throw new TypeError('the platform stream gave a chunk that is not bytes')
-      total += value.byteLength
-      if (total > limit) {
-        await reader.cancel()
-        await written
-        return { kind: 'too-large', limit }
-      }
-      chunks.push(value)
-    }
-  } catch {
-    await written
-    return { kind: 'failed' }
-  }
+  const result = await collected(stream, limit)
   await written
-  return { kind: 'bytes', bytes: concatBytes(chunks) }
+  return result
 }
 
-export const deflateRaw = async (bytes: Uint8Array): Promise<Uint8Array> => {
+export const deflateRaw = async (bytes: Uint8Array): Promise<Result<Uint8Array, DeflateFailed>> => {
   const result = await streamed(bytes, new CompressionStream('deflate-raw'), Number.POSITIVE_INFINITY)
-  if (result.kind !== 'bytes') throw new Error('the platform deflate-raw CompressionStream failed on plain bytes')
-  return result.bytes
+  if (result.kind !== 'bytes') return err({ kind: 'deflate-failed' })
+  return ok(result.bytes)
 }
 
-export const inflateRaw = async (bytes: Uint8Array, limit: number = Number.POSITIVE_INFINITY): Promise<Inflated> => {
+export const inflateRaw = async (bytes: Uint8Array, limit: number): Promise<Inflated> => {
   const result = await streamed(bytes, new DecompressionStream('deflate-raw'), limit)
   return result.kind === 'failed' ? { kind: 'malformed', reason: 'bad-deflate' } : result
 }

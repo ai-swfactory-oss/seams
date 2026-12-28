@@ -23,6 +23,10 @@ export interface MalformedGzip {
   readonly reason: GzipFailure
 }
 
+export interface DeflateFailed {
+  readonly kind: 'deflate-failed'
+}
+
 export interface TooLarge {
   readonly kind: 'too-large'
   readonly limit: number

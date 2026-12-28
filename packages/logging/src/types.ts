@@ -10,7 +10,7 @@ export type LogFields = Readonly<Record<string, LogFieldValue>>
 export interface LogRecord {
   readonly level: LogLevel
   readonly message: string
-  readonly fields?: LogFields
+  readonly fields: LogFields
 }
 
 export interface LineStyle {

@@ -1,56 +1,53 @@
+import { type Err, err, ok, type Result } from '@ai-swfactory-oss/fp'
+
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 
-export class InvalidBase64Error extends Error {
-  constructor(readonly text: string) {
-    super(`not standard padded base64 (${String(text.length)} characters)`)
-    this.name = 'InvalidBase64Error'
-  }
+const PADDED_SHAPE = /^[A-Za-z0-9+/]*={0,2}$/
+
+export interface InvalidBase64 {
+  readonly kind: 'invalid-base64'
+  readonly length: number
 }
 
 export const encodeBase64 = (bytes: Uint8Array): string => {
   let out = ''
-  for (let index = 0; index < bytes.length; index += 3) {
-    const a = bytes[index] ?? 0
-    const b = bytes[index + 1] ?? 0
-    const c = bytes[index + 2] ?? 0
-    const remaining = bytes.length - index
-    out += ALPHABET.charAt(a >> 2)
-    out += ALPHABET.charAt(((a & 0x03) << 4) | (b >> 4))
-    out += remaining > 1 ? ALPHABET.charAt(((b & 0x0f) << 2) | (c >> 6)) : '='
-    out += remaining > 2 ? ALPHABET.charAt(c & 0x3f) : '='
-  }
-  return out
-}
-
-const sextetAt = (text: string, position: number): number => {
-  const value = ALPHABET.indexOf(text.charAt(position))
-  if (value === -1) throw new InvalidBase64Error(text)
-  return value
-}
-
-const paddingOf = (text: string): number => {
-  if (text.endsWith('==')) return 2
-  if (text.endsWith('=')) return 1
-  return 0
-}
-
-export const decodeBase64 = (text: string): Uint8Array => {
-  if (text.length % 4 !== 0) throw new InvalidBase64Error(text)
-  const padding = paddingOf(text)
-  const out = new Uint8Array((text.length / 4) * 3 - padding)
-  let written = 0
-  for (let index = 0; index < text.length; index += 4) {
-    const kept = index + 4 === text.length ? 4 - padding : 4
-    let triple = 0
-    for (let offset = 0; offset < 4; offset += 1) {
-      triple = (triple << 6) | (offset < kept ? sextetAt(text, index + offset) : 0)
-    }
-    const count = kept - 1
-    if (count < 3 && (triple & ((1 << ((3 - count) * 8)) - 1)) !== 0) throw new InvalidBase64Error(text)
-    for (let byte = 0; byte < count; byte += 1) {
-      out[written] = (triple >> (16 - byte * 8)) & 0xff
-      written += 1
+  let buffer = 0
+  let bits = 0
+  for (const byte of bytes) {
+    buffer = ((buffer << 8) | byte) & 0xfff
+    bits += 8
+    while (bits >= 6) {
+      bits -= 6
+      out += ALPHABET.charAt((buffer >> bits) & 0x3f)
     }
   }
-  return out
+  const tail = bits > 0 ? ALPHABET.charAt((buffer << (6 - bits)) & 0x3f) : ''
+  return out + tail + '=='.slice(0, (3 - (bytes.length % 3)) % 3)
+}
+
+const invalid = (text: string): Err<InvalidBase64> => err({ kind: 'invalid-base64', length: text.length })
+
+const decodedSextets = (sextets: string): Uint8Array => {
+  const bytes = new Uint8Array(sextets.length)
+  let filled = 0
+  let buffer = 0
+  let bits = 0
+  for (const char of sextets) {
+    buffer = ((buffer << 6) | ALPHABET.indexOf(char)) & 0xfff
+    bits += 6
+    if (bits >= 8) {
+      bits -= 8
+      bytes[filled] = (buffer >> bits) & 0xff
+      filled += 1
+    }
+  }
+  return bytes.slice(0, filled)
+}
+
+const lastGroupOf = (bytes: Uint8Array): Uint8Array => bytes.subarray(Math.floor((bytes.length - 1) / 3) * 3)
+
+export const decodeBase64 = (text: string): Result<Uint8Array, InvalidBase64> => {
+  if (text.length % 4 !== 0 || !PADDED_SHAPE.test(text)) return invalid(text)
+  const decoded = decodedSextets(text.replace(/=/g, ''))
+  return encodeBase64(lastGroupOf(decoded)) === text.slice(-4) ? ok(decoded) : invalid(text)
 }

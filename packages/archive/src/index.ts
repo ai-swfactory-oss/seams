@@ -2,8 +2,9 @@ export { deflateRaw, inflateRaw } from './deflate'
 export { extractTar } from './extract'
 export { gunzip, gzip } from './gzip'
 export { listTgz } from './listing'
-export { packTar, unpackTar } from './tar'
+export { packTar } from './tar'
 export type {
+  DeflateFailed,
   Extracted,
   GzipFailure,
   Inflated,
@@ -17,3 +18,4 @@ export type {
   TooManyEntries,
   Unpacked,
 } from './types'
+export { unpackTar } from './untar'

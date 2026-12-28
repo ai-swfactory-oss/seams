@@ -1,6 +1,9 @@
 Terminal: interface Terminal { readonly write: (stream: TerminalStream, text: string) => Promise<WriteOutcome>; readonly readLine: () => Promise<string | undefined>; readonly readAll: () => Promise<string>; }
-TerminalState: interface TerminalState { readonly input: string; readonly output: readonly TerminalWrite[]; readonly closed: readonly TerminalStream[]; readonly holdWrites?: boolean; readonly pending?: readonly TerminalWrite[]; }
+TerminalState: interface TerminalState { readonly input: string; readonly output: readonly TerminalWrite[]; readonly closed: readonly TerminalStream[]; readonly writes: TerminalWrites; }
+TerminalStateField: type TerminalStateField = 'state' | 'input' | 'output' | 'closed' | 'writes';
+TerminalStateRefusal: interface TerminalStateRefusal { readonly kind: 'invalid-terminal-state'; readonly field: TerminalStateField; }
 TerminalStream: type TerminalStream = 'stdout' | 'stderr';
 TerminalWrite: interface TerminalWrite { readonly stream: TerminalStream; readonly text: string; }
-WriteOutcome: type WriteOutcome = { readonly kind: 'written'; } | { readonly kind: 'closed'; };
-parseTerminalState: const parseTerminalState: (value: unknown) => TerminalState | undefined
+TerminalWrites: type TerminalWrites = { readonly kind: 'immediate'; } | { readonly kind: 'held'; readonly pending: readonly TerminalWrite[]; };
+WriteOutcome: type WriteOutcome = { readonly kind: 'written'; } | { readonly kind: 'closed'; } | { readonly kind: 'failed'; readonly reason: string; };
+parseTerminalState: const parseTerminalState: (value: unknown) => Result<TerminalState, TerminalStateRefusal>

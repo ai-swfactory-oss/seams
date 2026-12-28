@@ -1,1 +1,3 @@
+NodeTerminalStreams: interface NodeTerminalStreams { readonly stdin: Readable; readonly stdout: Writable; readonly stderr: Writable; }
 createNodeTerminal: const createNodeTerminal: () => Terminal
+createTerminalOverStreams: const createTerminalOverStreams: (streams: NodeTerminalStreams) => Terminal

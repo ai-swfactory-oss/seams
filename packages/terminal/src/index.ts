@@ -1,2 +1,11 @@
-export { parseTerminalState } from './domain/state'
-export type { Terminal, TerminalState, TerminalStream, TerminalWrite, WriteOutcome } from './types'
+export { parseTerminalState } from './state'
+export type {
+  Terminal,
+  TerminalState,
+  TerminalStateField,
+  TerminalStateRefusal,
+  TerminalStream,
+  TerminalWrite,
+  TerminalWrites,
+  WriteOutcome,
+} from './types'

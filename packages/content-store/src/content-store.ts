@@ -7,10 +7,10 @@ import {
   normalisePath,
   type Snapshot,
   type Tree,
-  treeDigest,
   type TreeEntry,
   treeOfEntries,
 } from '@ai-swfactory-oss/files'
+import { treeDigest } from '@ai-swfactory-oss/files/generate'
 
 import type { ContentStore, ContentStoreData, ContentStorePorts, Got, Refused, RootRefused } from './types'
 
@@ -27,7 +27,8 @@ const changeOf = (at: string, entry: TreeEntry): Change => {
 const refusalOf = (tree: Tree): Refused | undefined => {
   let previous: string | undefined
   for (const { path } of tree.entries) {
-    if (path === '' || normalisePath(path) !== path) return { kind: 'refused', reason: 'path-not-normal', path }
+    const normalised = normalisePath(path)
+    if (path === '' || !normalised.ok || normalised.value !== path) return { kind: 'refused', reason: 'path-not-normal', path }
     const order = previous === undefined ? -1 : comparePaths(previous, path)
     if (order === 0) return { kind: 'refused', reason: 'duplicate-path', path }
     if (order > 0) return { kind: 'refused', reason: 'out-of-order', path }
@@ -41,7 +42,9 @@ const held = (files: Files, root: string, digest: string): Promise<Snapshot> =>
   files.snapshot({ root, include: [`${escapeGlob(digest)}/**`], exclude: [] })
 
 const storedEntryOf = (path: string, entry: TreeEntry): TreeEntry =>
-  entry.kind === 'file' ? { path, kind: 'file', content: entry.content, executable: entry.executable } : { ...entry, path }
+  entry.kind === 'file'
+    ? { path, kind: 'file', content: entry.content, executable: entry.executable, links: entry.links }
+    : { ...entry, path }
 
 const treeAt = async (at: string, digest: string, entries: readonly TreeEntry[]): Promise<Got> => {
   if (entries.length === 0 || entries.some(entry => entry.path === at && entry.kind !== 'directory')) return MISSING
@@ -52,8 +55,9 @@ const treeAt = async (at: string, digest: string, entries: readonly TreeEntry[])
 }
 
 export const createContentStoreSdk = (data: ContentStoreData, { files }: ContentStorePorts): ContentStore | RootRefused => {
-  const root = normalisePath(data.root)
-  if (root === undefined) return { kind: 'refused', reason: 'invalid-root', root: data.root }
+  const normalisedRoot = normalisePath(data.root)
+  if (!normalisedRoot.ok) return { kind: 'refused', reason: 'invalid-root', root: data.root }
+  const root = normalisedRoot.value
   return {
     put: async tree => {
       const refused = refusalOf(tree)

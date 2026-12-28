@@ -1,5 +1,5 @@
-import { missingRequestFieldOf } from '../domain/request'
-import type { Http, HttpFailure, HttpFailureReason, HttpOutcome, HttpRequest } from '../types'
+import { err, fromThrowing, ok, type Result } from '../domain/result'
+import type { Http, HttpNetworkFailure, HttpNetworkFailureReason, HttpOutcome, HttpRequest } from '../types'
 
 const DNS = new Set(['ENOTFOUND', 'EAI_AGAIN', 'EAI_NONAME', 'EAI_FAIL'])
 const REFUSED = new Set(['ECONNREFUSED'])
@@ -14,13 +14,7 @@ const TLS = new Set([
   'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
 ])
 
-const fieldOf = (value: unknown, name: string): unknown =>
-  typeof value === 'object' && value !== null ? Reflect.get(value, name) : undefined
-
-const textOf = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
-
-const reasonOfCode = (code: string | undefined): HttpFailureReason => {
-  if (code === undefined) return 'other'
+const reasonOfCode = (code: string): HttpNetworkFailureReason => {
   if (DNS.has(code)) return 'dns'
   if (REFUSED.has(code)) return 'refused'
   if (RESET.has(code)) return 'reset'
@@ -29,36 +23,49 @@ const reasonOfCode = (code: string | undefined): HttpFailureReason => {
   return 'other'
 }
 
-const failureOf = (error: unknown): HttpFailure => {
-  const name = textOf(fieldOf(error, 'name'))
-  const message = textOf(fieldOf(error, 'message')) ?? String(error)
-  if (name === 'TimeoutError' || name === 'AbortError') return { kind: 'failure', reason: 'timed-out', message }
-  const cause = fieldOf(error, 'cause')
-  const code = textOf(fieldOf(cause, 'code')) ?? textOf(fieldOf(error, 'code'))
-  const detail = textOf(fieldOf(cause, 'message'))
-  return { kind: 'failure', reason: reasonOfCode(code), message: detail === undefined ? message : `${message}: ${detail}` }
+const networkFailure = (reason: HttpNetworkFailureReason, message: string): HttpNetworkFailure => ({ kind: 'failure', reason, message })
+
+const NOT_AN_ERROR: HttpNetworkFailure = networkFailure('other', 'fetch failed with a value that is not an error')
+
+const parseNetworkFailure = (caught: unknown): Result<HttpNetworkFailure, HttpNetworkFailure> => {
+  if (typeof caught !== 'object' || caught === null || !('message' in caught) || typeof caught.message !== 'string') {
+    return err(NOT_AN_ERROR)
+  }
+  const { message } = caught
+  if ('name' in caught && (caught.name === 'TimeoutError' || caught.name === 'AbortError')) return ok(networkFailure('timed-out', message))
+  const ownReason = 'code' in caught && typeof caught.code === 'string' ? reasonOfCode(caught.code) : 'other'
+  if (!('cause' in caught) || typeof caught.cause !== 'object' || caught.cause === null) return ok(networkFailure(ownReason, message))
+  const cause = caught.cause
+  const reason = 'code' in cause && typeof cause.code === 'string' ? reasonOfCode(cause.code) : ownReason
+  const detailed = 'message' in cause && typeof cause.message === 'string' ? `${message}: ${cause.message}` : message
+  return ok(networkFailure(reason, detailed))
 }
 
-const exchange = async (request: HttpRequest): Promise<HttpOutcome> => {
-  const response = await fetch(request.url, {
+const failureOf = (parsed: Result<HttpNetworkFailure, HttpNetworkFailure>): HttpNetworkFailure => (parsed.ok ? parsed.value : parsed.error)
+
+const failureBy = (caught: unknown): HttpNetworkFailure => failureOf(parseNetworkFailure(caught))
+
+const send = (request: HttpRequest): Promise<HttpOutcome> => {
+  const limit = fromThrowing((): AbortSignal => AbortSignal.timeout(request.timeLimitMs), failureBy)
+  if (!limit.ok) return Promise.resolve(limit.error)
+  return fetch(request.url, {
     method: request.method,
     headers: request.headers.map(([name, value]): [string, string] => [name, value]),
     ...(request.body.length === 0 ? {} : { body: request.body }),
     redirect: 'manual',
-    signal: AbortSignal.timeout(request.timeLimitMs),
+    signal: limit.value,
   })
-  const body = new Uint8Array(await response.arrayBuffer())
-  return { kind: 'response', status: response.status, headers: [...response.headers], body }
-}
-
-const send = async (request: HttpRequest): Promise<HttpOutcome> => {
-  const missing = missingRequestFieldOf(request)
-  if (missing !== undefined) return missing
-  try {
-    return await exchange(request)
-  } catch (error: unknown) {
-    return failureOf(error)
-  }
+    .then(response =>
+      response.bytes().then(
+        (body): HttpOutcome => ({
+          kind: 'response',
+          status: response.status,
+          headers: [...response.headers],
+          body,
+        }),
+      ),
+    )
+    .catch(failureBy)
 }
 
 export const createNodeHttp = (): Http => ({ send })

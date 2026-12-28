@@ -1,6 +1,6 @@
 import { gunzip } from './gzip'
-import { listedOf, readTar } from './tar'
 import type { Listing, ListingLimits } from './types'
+import { listedOf, readTar } from './untar'
 
 export const listTgz = async (bytes: Uint8Array, limits: ListingLimits): Promise<Listing> => {
   if (bytes.length > limits.maxBytes) return { kind: 'too-large', limit: limits.maxBytes }

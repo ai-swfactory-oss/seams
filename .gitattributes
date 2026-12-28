@@ -3,6 +3,5 @@
 .gitattributes linguist-generated=true
 .gitignore linguist-generated=true
 .nvmrc linguist-generated=true
-.vscode/settings.json linguist-generated=true
 oxlint.config.ts linguist-generated=true
 tsconfig.json linguist-generated=true

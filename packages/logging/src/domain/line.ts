@@ -24,6 +24,6 @@ const valueOf = (value: LogFieldValue): string => {
 }
 
 export const formatRecord = (record: LogRecord, style: LineStyle): string => {
-  const fields = Object.entries(record.fields ?? {}).map(([key, value]) => ` ${key}=${valueOf(value)}`)
+  const fields = Object.entries(record.fields).map(([key, value]) => ` ${key}=${valueOf(value)}`)
   return `${labelOf(record.level, style)} ${record.message.replace(LINE_BREAK, '\\n')}${fields.join('')}\n`
 }

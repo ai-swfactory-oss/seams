@@ -1,13 +1,14 @@
-import { byteCount } from '../domain/stream'
-import type { Random } from '../index'
+import { err, ok } from '../domain/result'
+import type { Random, RandomUnavailable } from '../index'
 
-const MAX_BYTES_PER_DRAW = 65536
+const UNAVAILABLE: RandomUnavailable = { kind: 'random-unavailable' }
 
 export const createStandardRandom = (): Random => ({
   bytes: count => {
-    const out = new Uint8Array(byteCount(count))
-    for (let offset = 0; offset < out.length; offset += MAX_BYTES_PER_DRAW)
-      crypto.getRandomValues(out.subarray(offset, offset + MAX_BYTES_PER_DRAW))
-    return out
+    try {
+      return ok(crypto.getRandomValues(new Uint8Array(count)))
+    } catch {
+      return err(UNAVAILABLE)
+    }
   },
 })

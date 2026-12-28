@@ -1,5 +1,5 @@
 import { takeLine } from '../domain/lines'
-import type { Terminal, TerminalState, TerminalStream, TerminalWrite, WriteOutcome } from '../index'
+import type { Terminal, TerminalState, TerminalStream, TerminalWrite, TerminalWrites, WriteOutcome } from '../index'
 
 export interface MemoryTerminal extends Terminal {
   readonly state: () => TerminalState
@@ -11,20 +11,25 @@ interface HeldWrite {
   readonly settle: (outcome: WriteOutcome) => void
 }
 
+const heldOf = (writes: TerminalWrites): readonly HeldWrite[] =>
+  writes.kind === 'held' ? writes.pending.map(write => ({ write: { ...write }, settle: () => undefined })) : []
+
 export const createMemoryTerminal = (initial: TerminalState): MemoryTerminal => {
   const closed: readonly TerminalStream[] = [...initial.closed]
-  const holdWrites = initial.holdWrites === true
+  const holding = initial.writes.kind === 'held'
   let input = initial.input
   let output: readonly TerminalWrite[] = [...initial.output]
-  let held: readonly HeldWrite[] = (initial.pending ?? []).map(write => ({ write: { ...write }, settle: () => undefined }))
+  let held: readonly HeldWrite[] = heldOf(initial.writes)
   const settled = (write: TerminalWrite): WriteOutcome => {
     if (closed.includes(write.stream)) return { kind: 'closed' }
     output = [...output, write]
     return { kind: 'written' }
   }
+  const writes = (): TerminalWrites =>
+    holding ? { kind: 'held', pending: held.map(({ write }) => ({ ...write })) } : { kind: 'immediate' }
   return {
     write: (stream, text) => {
-      if (!holdWrites) return Promise.resolve(settled({ stream, text }))
+      if (!holding) return Promise.resolve(settled({ stream, text }))
       return new Promise<WriteOutcome>(resolve => {
         held = [...held, { write: { stream, text }, settle: resolve }]
       })
@@ -48,7 +53,7 @@ export const createMemoryTerminal = (initial: TerminalState): MemoryTerminal => 
       input,
       output: output.map(write => ({ ...write })),
       closed: [...closed],
-      ...(holdWrites ? { holdWrites, pending: held.map(({ write }) => ({ ...write })) } : {}),
+      writes: writes(),
     }),
   }
 }

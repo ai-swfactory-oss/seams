@@ -34,7 +34,8 @@ for (const path of ['/usr/bin/env', '/bin/cat', '/bin/sleep', '/bin/chmod', '/bi
 }
 
 const { createNodeProcess, createUncapturedNodeProcess } = await import(join(PACKAGE, 'dist', 'node', 'index.js'))
-const { executionToJson, libcOf } = await import(join(PACKAGE, 'dist', 'index.js'))
+const { executionToJson } = await import(join(PACKAGE, 'dist', 'generate', 'index.js'))
+const { libcOf } = await import(join(PACKAGE, 'dist', 'index.js'))
 
 const HOST = { os: 'darwin', arch: 'arm64', libc: 'musl' }
 

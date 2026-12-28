@@ -1,4 +1,12 @@
 FilesGeneration: interface FilesGeneration { readonly setup: TreeJson; readonly selection: Selection; readonly changes: readonly ChangeJson[]; }
 FilesResults: interface FilesResults { readonly setup: TreeJson; readonly snapshot: TreeJson; readonly outcomes: readonly ChangeOutcome[]; readonly after: TreeJson; }
-GeneratedFilesResults: type GeneratedFilesResults = { readonly kind: 'results'; readonly results: FilesResults; } | NonEmptyDirectory | DuplicatePath | FailedChange;
+GeneratedFilesResults: type GeneratedFilesResults = { readonly kind: 'results'; readonly results: FilesResults; } | TreeRefusal | FailedChange;
+changesFromJson: const changesFromJson: (json: readonly ChangeJson[]) => Result<Change[], InvalidContent>
+changesToJson: const changesToJson: (changes: readonly Change[]) => ChangeJson[]
+contentIntegrity: const contentIntegrity: (content: Uint8Array) => Promise<string>
 generateFilesResults: const generateFilesResults: (call: FilesGeneration, ports: { readonly files: Files; }) => Promise<GeneratedFilesResults>
+parseChangesJson: const parseChangesJson: (value: unknown) => Result<ChangeJson[], MalformedChangesJson>
+parseTreeJson: const parseTreeJson: (value: unknown) => Result<TreeJson, MalformedTreeJson>
+treeDigest: const treeDigest: (tree: Tree) => Promise<string>
+treeFromJson: const treeFromJson: (json: TreeJson) => Result<Tree, TreeRefusal>
+treeToJson: const treeToJson: (tree: Tree) => TreeJson

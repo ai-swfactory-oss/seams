@@ -1,6 +1,9 @@
 Clock: interface Clock { readonly now: () => Instant; readonly monotonic: () => MonotonicTime; readonly wait: (duration: Duration) => Promise<void>; }
 ClockState: interface ClockState { readonly now: Instant; readonly monotonic: MonotonicTime; }
-Duration: type Duration = number;
+ClockStateRefusal: interface ClockStateRefusal { readonly kind: 'invalid-clock-state'; readonly field: 'state' | 'now' | 'monotonic'; }
+Duration: type Duration = number & { readonly [DURATION]: true; };
 Instant: type Instant = number;
+InvalidDuration: interface InvalidDuration { readonly kind: 'invalid-duration'; readonly duration: number; }
 MonotonicTime: type MonotonicTime = number;
-parseClockState: const parseClockState: (value: unknown) => ClockState | undefined
+parseClockState: const parseClockState: (value: unknown) => Result<ClockState, ClockStateRefusal>
+parseDuration: const parseDuration: (duration: number) => Result<Duration, InvalidDuration>

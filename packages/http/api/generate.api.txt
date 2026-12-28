@@ -1,2 +1,15 @@
+HttpExchangeJson: interface HttpExchangeJson { readonly request: HttpRequestJson; readonly outcome: HttpOutcomeJson; }
+HttpExpectedExchangeJson: type HttpExpectedExchangeJson = { readonly kind: 'no-exchange-left'; } | { readonly kind: 'next-exchange'; readonly request: HttpRequestJson; };
 HttpGeneration: interface HttpGeneration { readonly requests: readonly HttpRequestJson[]; }
-generateHttpExchanges: const generateHttpExchanges: (call: HttpGeneration, { ports }: { readonly ports: { readonly http: Http; }; }) => Promise<HttpState>
+HttpOutcomeJson: type HttpOutcomeJson = HttpResponseJson | HttpNetworkFailure | HttpUnmatchedFailureJson;
+HttpRequestJson: interface HttpRequestJson { readonly method: string; readonly url: string; readonly headers: HttpHeaders; readonly body: string; readonly timeLimitMs: number; }
+HttpResponseJson: interface HttpResponseJson { readonly kind: 'response'; readonly status: number; readonly headers: HttpHeaders; readonly body: string; }
+HttpStateField: type HttpStateField = 'state' | 'exchanges' | 'exchange' | 'request' | 'sent' | 'expected' | 'method' | 'url' | 'headers' | 'body' | 'time-limit' | 'outcome' | 'status' | 'reason' | 'message';
+HttpStateInvalid: interface HttpStateInvalid { readonly kind: 'invalid-http-state'; readonly field: HttpStateField; }
+HttpStateJson: interface HttpStateJson { readonly exchanges: readonly HttpExchangeJson[]; }
+HttpUnmatchedFailureJson: interface HttpUnmatchedFailureJson { readonly kind: 'failure'; readonly reason: 'unmatched'; readonly message: string; readonly sent: HttpRequestJson; readonly expected: HttpExpectedExchangeJson; }
+generateHttpExchanges: const generateHttpExchanges: (call: HttpGeneration, { ports }: { readonly ports: { readonly http: Http; }; }) => Promise<Result<HttpStateJson, InvalidBase64>>
+outcomeToJson: const outcomeToJson: (outcome: HttpOutcome) => HttpOutcomeJson
+parseHttpState: const parseHttpState: (value: unknown) => Result<HttpState, HttpStateInvalid>
+requestFromJson: const requestFromJson: (json: HttpRequestJson) => Result<HttpRequest, InvalidBase64>
+requestToJson: const requestToJson: (request: HttpRequest) => HttpRequestJson

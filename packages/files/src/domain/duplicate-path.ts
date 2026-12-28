@@ -1,11 +1,12 @@
+import { comparePaths } from '../paths'
+import { err, ok, type Result } from '../result'
 import type { DuplicatePath } from '../types'
-import { comparePaths } from './path'
 
 interface Listed {
   readonly path: string
 }
 
-export const duplicatePathOf = (entries: Iterable<Listed>): DuplicatePath | undefined => {
+export const withoutDuplicatePath = <T extends Listed>(entries: readonly T[]): Result<readonly T[], DuplicatePath> => {
   const seen = new Set<string>()
   const duplicates = new Set<string>()
   for (const { path } of entries) {
@@ -13,5 +14,5 @@ export const duplicatePathOf = (entries: Iterable<Listed>): DuplicatePath | unde
     seen.add(path)
   }
   const [path] = [...duplicates].sort(comparePaths)
-  return path === undefined ? undefined : { kind: 'duplicate-path', path }
+  return path === undefined ? ok(entries) : err({ kind: 'duplicate-path', path })
 }

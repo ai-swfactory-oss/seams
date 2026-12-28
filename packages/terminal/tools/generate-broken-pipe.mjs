@@ -1,6 +1,3 @@
-// Records a real broken pipe: a child process runs the terminal generator over its own standard
-// streams, with the reader of its stdout closed before it writes. The gate runs this module and
-// commits what it writes.
 import { spawn } from 'node:child_process'
 import { mkdirSync, writeFileSync, writeSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -23,8 +20,13 @@ const PROBE = {
 const runChild = async () => {
   const { generateTerminalState } = await import(join(PACKAGE, 'dist', 'generate', 'index.js'))
   const { createNodeTerminal } = await import(join(PACKAGE, 'dist', 'node', 'index.js'))
-  const state = await generateTerminalState(PROBE, { terminal: createNodeTerminal() })
-  writeSync(RESULT_FD, JSON.stringify(state))
+  const generated = await generateTerminalState(PROBE, { terminal: createNodeTerminal() })
+  if (generated.ok) {
+    writeSync(RESULT_FD, JSON.stringify(generated.value))
+  } else {
+    process.stderr.write(`${JSON.stringify(generated.error)}\n`)
+    process.exitCode = 1
+  }
 }
 
 const runParent = () =>
@@ -54,7 +56,6 @@ if (process.argv[2] === CHILD) {
 } else {
   const state = await runParent()
   mkdirSync(dirname(OUTPUT), { recursive: true })
-  // Written as the formatter writes JSON: a list of strings stays on one line.
   const text = JSON.stringify(state, null, 2).replace(
     /\[\n\s+("[^"\n]*"(?:,\n\s+"[^"\n]*")*)\n\s*\]/gu,
     (_, items) => `[${items.split(/,\n\s+/u).join(', ')}]`,

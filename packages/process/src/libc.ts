@@ -1,6 +1,6 @@
 import { err, ok, type Result } from '@ai-swfactory-oss/fp'
 
-import type { HostFacts } from './domain/capture'
+import type { HostFacts } from './capture'
 
 interface NoGlibcVersion {
   readonly kind: 'no-glibc-version'

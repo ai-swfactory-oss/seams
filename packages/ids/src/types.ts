@@ -1,4 +1,5 @@
-import type { Random } from '@ai-swfactory-oss/random'
+import type { Result } from '@ai-swfactory-oss/fp'
+import type { Random, RandomUnavailable } from '@ai-swfactory-oss/random'
 
 export type IdsData = Readonly<Record<never, never>>
 
@@ -7,5 +8,5 @@ export interface IdsPorts {
 }
 
 export interface Ids {
-  readonly uuid: () => string
+  readonly uuid: () => Result<string, RandomUnavailable>
 }

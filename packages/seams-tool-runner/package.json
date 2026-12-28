@@ -31,8 +31,5 @@
     "dist",
     "src",
     "!dist/**/*.tgz"
-  ],
-  "devDependencies": {
-    "@types/node": "^24.0.0"
-  }
+  ]
 }

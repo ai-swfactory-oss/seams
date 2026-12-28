@@ -1,6 +1,6 @@
-import type { ChangeJson, DuplicatePath, FailedChange, NonEmptyDirectory, Tree, TreeJson } from '@ai-swfactory-oss/files'
+import type { ChangeJson, FailedChange, InvalidContent, Tree, TreeJson, TreeRefusal } from '@ai-swfactory-oss/files'
 
-import type { OverlayChange } from './domain/overlay'
+import type { OverlayChange } from './overlay'
 
 export interface ProgramIdentity {
   readonly package: string
@@ -20,12 +20,9 @@ export interface ModuleEntryLocation {
 
 export type Location = NativeTargetsLocation | ModuleEntryLocation | string
 
-export type CheckedLocation =
-  | { readonly kind: 'location'; readonly location: Location }
+export type LocationRefusal =
   | { readonly kind: 'unknown-location'; readonly location: string }
   | { readonly kind: 'unknown-target'; readonly target: string }
-
-export type LocationRefusal = Exclude<CheckedLocation, { readonly kind: 'location' }>
 
 export interface Invocation {
   readonly program: ProgramIdentity
@@ -54,10 +51,25 @@ export interface NotStarted {
   readonly message: string
 }
 
-export type Execution =
+export type RecordedExecution =
   | (Ending & Streams & { readonly changes: readonly OverlayChange[] })
   | ({ readonly kind: 'unread-changes'; readonly ending: Ending; readonly failure: FailedChange } & Streams)
   | NotStarted
+
+export interface UnknownInvocation {
+  readonly kind: 'unknown-invocation'
+  readonly invocation: InvocationJson
+}
+
+export interface RepeatedInputPath {
+  readonly kind: 'repeated-input-path'
+  readonly invocation: InvocationJson
+  readonly path: string
+}
+
+export type ExecutionRefusal = UnknownInvocation | RepeatedInputPath
+
+export type Execution = RecordedExecution | ExecutionRefusal
 
 export type NotStartedReason = 'not-found' | 'permission-denied' | 'unsupported-host' | 'other'
 
@@ -67,9 +79,10 @@ export interface Process {
 
 export type ExitCode = number & { readonly __brand: 'ExitCode' }
 
-export type CheckedExitCode =
-  | { readonly kind: 'exit-code'; readonly exitCode: ExitCode }
-  | { readonly kind: 'invalid-exit-code'; readonly value: number }
+export interface InvalidExitCode {
+  readonly kind: 'invalid-exit-code'
+  readonly value: number
+}
 
 export interface OwnProcess {
   readonly setExitCode: (code: ExitCode) => void
@@ -89,19 +102,37 @@ export interface InvocationJson {
   readonly timeLimitMs: number
 }
 
-export type ProcessStateRefusal =
-  | { readonly kind: 'missing-field'; readonly entry: number; readonly field: 'stdin' | 'timeLimitMs' }
-  | { readonly kind: 'malformed' }
+export interface InvalidStdin {
+  readonly kind: 'invalid-stdin'
+}
 
-export type ParsedProcessState =
-  | { readonly ok: true; readonly value: ProcessState }
-  | { readonly ok: false; readonly error: ProcessStateRefusal }
+export type InvocationRefusal = LocationRefusal | TreeRefusal | InvalidStdin
 
-export type CheckedInvocation =
-  | { readonly kind: 'invocation'; readonly invocation: Invocation }
-  | NonEmptyDirectory
-  | DuplicatePath
-  | LocationRefusal
+export interface InvalidOutput {
+  readonly kind: 'invalid-output'
+  readonly stream: 'stdout' | 'stderr'
+}
+
+export type ExecutionContentRefusal = InvalidOutput | InvalidContent
+
+export interface InvalidProcessState {
+  readonly kind: 'invalid-process-state'
+  readonly at: string
+}
+
+export interface PathProgramIdentity {
+  readonly kind: 'path-program-identity'
+  readonly at: string
+  readonly program: ProgramIdentity
+}
+
+export interface MissingField {
+  readonly kind: 'missing-field'
+  readonly entry: number
+  readonly field: 'stdin' | 'timeLimitMs'
+}
+
+export type ProcessStateError = InvalidProcessState | PathProgramIdentity | MissingField
 
 export type OverlayChangeJson = ChangeJson | { readonly kind: 'stat'; readonly path: string; readonly executable: boolean }
 

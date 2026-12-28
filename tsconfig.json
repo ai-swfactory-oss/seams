@@ -35,6 +35,9 @@
     ],
     "customConditions": [
       "source"
+    ],
+    "typeRoots": [
+      "./.guard/node_modules/@types"
     ]
   },
   "files": [],

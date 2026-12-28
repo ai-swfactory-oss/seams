@@ -1,6 +1,6 @@
 import { comparePaths, escapeGlob, joinPath, normalisePath, type Tree, type TreeEntry } from '@ai-swfactory-oss/files'
 
-import type { OverlayChange } from './overlay'
+import type { OverlayChange } from '../overlay'
 
 export interface StatEntry {
   readonly path: string
@@ -109,11 +109,11 @@ type InsidePaths =
 
 export const insidePathsOf = (relativeLocation: string, location: string, cwd: string, root: string): InsidePaths => {
   const inside = normalisePath(relativeLocation)
-  if (inside === undefined) return { kind: 'refused', message: `the location ${location} is outside the root ${root}` }
-  if (inside === '') return { kind: 'refused', message: `the location ${location} is the root itself, not a path inside it` }
+  if (!inside.ok) return { kind: 'refused', message: `the location ${location} is outside the root ${root}` }
+  if (inside.value === '') return { kind: 'refused', message: `the location ${location} is the root itself, not a path inside it` }
   const insideCwd = normalisePath(cwd)
-  if (insideCwd === undefined) return { kind: 'refused', message: `the working directory ${cwd} is not inside the root ${root}` }
-  return { kind: 'inside', inside, cwd: insideCwd }
+  if (!insideCwd.ok) return { kind: 'refused', message: `the working directory ${cwd} is not inside the root ${root}` }
+  return { kind: 'inside', inside: inside.value, cwd: insideCwd.value }
 }
 
 export const snapshotIncludeOf = (contentPaths: readonly string[]): string[] => contentPaths.map(escapeGlob)

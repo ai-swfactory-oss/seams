@@ -1,3 +1,11 @@
-Random: interface Random { readonly bytes: (count: number) => Uint8Array; }
-RandomState: interface RandomState { readonly seed: number; readonly drawn: number; }
-parseRandomState: const parseRandomState: (value: unknown) => RandomState | undefined
+ByteCount: type ByteCount = number & { readonly [BYTE_COUNT]: true; };
+ByteCountRefusal: interface ByteCountRefusal { readonly kind: 'invalid-byte-count'; readonly count: number; }
+Random: interface Random { readonly bytes: (count: ByteCount) => Result<Uint8Array, RandomUnavailable>; }
+RandomState: type RandomState = SeededRandomState | UnavailableRandomState;
+RandomStateRefusal: interface RandomStateRefusal { readonly kind: 'invalid-random-state'; readonly field: 'state' | 'seed' | 'drawn'; }
+RandomUnavailable: interface RandomUnavailable { readonly kind: 'random-unavailable'; }
+SeededRandomState: interface SeededRandomState { readonly kind: 'seeded'; readonly seed: number; readonly drawn: number; }
+UUID_BYTE_COUNT: const UUID_BYTE_COUNT: ByteCount
+UnavailableRandomState: interface UnavailableRandomState { readonly kind: 'unavailable'; }
+parseByteCount: const parseByteCount: (count: number) => Result<ByteCount, ByteCountRefusal>
+parseRandomState: const parseRandomState: (value: unknown) => Result<RandomState, RandomStateRefusal>

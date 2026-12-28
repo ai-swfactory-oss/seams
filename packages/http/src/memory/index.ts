@@ -1,38 +1,32 @@
-import { outcomeFromJson, requestToJson } from '../domain/json'
 import { sameRequest } from '../domain/match'
-import { missingRequestFieldOf } from '../domain/request'
-import type { Http, HttpOutcome, HttpRequest, HttpRequestJson, HttpState } from '../types'
-
-export class UnmatchedHttpRequestError extends Error {
-  constructor(
-    readonly request: HttpRequestJson,
-    readonly expected: HttpRequestJson | undefined,
-  ) {
-    super(
-      expected === undefined
-        ? `no exchange is left for ${request.method} ${request.url}`
-        : `${request.method} ${request.url} is not the next exchange, ${expected.method} ${expected.url}`,
-    )
-    this.name = 'UnmatchedHttpRequestError'
-  }
-}
+import type { Http, HttpExchange, HttpExpectedExchange, HttpOutcome, HttpRequest, HttpState, HttpUnmatchedFailure } from '../types'
 
 export interface MemoryHttp extends Http {
   readonly state: () => HttpState
 }
 
+const unmatched = (sent: HttpRequest, expected: HttpExpectedExchange): HttpUnmatchedFailure => ({
+  kind: 'failure',
+  reason: 'unmatched',
+  message:
+    expected.kind === 'no-exchange-left'
+      ? `no exchange is left for ${sent.method} ${sent.url}`
+      : `${sent.method} ${sent.url} is not the next exchange, ${expected.request.method} ${expected.request.url}`,
+  sent,
+  expected,
+})
+
 export const createMemoryHttp = (initial: HttpState): MemoryHttp => {
-  let exchanges = structuredClone(initial.exchanges)
-  const send = (request: HttpRequest): Promise<HttpOutcome> => {
-    const missing = missingRequestFieldOf(request)
-    if (missing !== undefined) return Promise.resolve(missing)
-    const sent = requestToJson(request)
+  let exchanges: readonly HttpExchange[] = [...initial.exchanges]
+  const answer = (sent: HttpRequest): HttpOutcome => {
     const [next, ...rest] = exchanges
-    if (next === undefined || !sameRequest(sent, next.request)) {
-      return Promise.reject(new UnmatchedHttpRequestError(sent, next === undefined ? undefined : structuredClone(next.request)))
-    }
+    if (next === undefined) return unmatched(sent, { kind: 'no-exchange-left' })
+    if (!sameRequest(sent, next.request)) return unmatched(sent, { kind: 'next-exchange', request: next.request })
     exchanges = rest
-    return Promise.resolve(outcomeFromJson(structuredClone(next.outcome)))
+    return next.outcome
   }
-  return { send, state: () => ({ exchanges: structuredClone(exchanges) }) }
+  return {
+    send: request => Promise.resolve(answer(request)),
+    state: () => ({ exchanges }),
+  }
 }

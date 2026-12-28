@@ -1,5 +1,6 @@
-import type { Change, FileEntry, KnownChangeFailure, Selection, Tree, TreeEntry } from '../types'
-import { comparePaths, isWithin, normalisePath, parentsOf } from './path'
+import { listedTree, parentsOf } from '../paths'
+import type { Change, FileEntry, KnownChangeFailure, Selection, Snapshot, Tree, TreeEntry } from '../types'
+import { changedPath, isWithin } from './path'
 import { selectionMatcher } from './selection'
 
 interface StoredFile {
@@ -39,72 +40,57 @@ export const volumeOf = (tree: Tree): Volume => {
   return volume
 }
 
-export const listedTree = (entries: Iterable<TreeEntry>, keep: (path: string) => boolean): Tree => {
-  const all = [...entries]
-  const nonEmpty = new Set(all.flatMap(entry => parentsOf(entry.path)))
-  return {
-    entries: all
-      .filter(entry => keep(entry.path) && (entry.kind !== 'directory' || !nonEmpty.has(entry.path)))
-      .sort((a, b) => comparePaths(a.path, b.path)),
-  }
-}
-
-const linkCounts = (volume: Volume): ReadonlyMap<symbol, number> => {
-  const counts = new Map<symbol, number>()
-  for (const entry of volume.values()) {
-    if (entry.kind === 'file') counts.set(entry.node, (counts.get(entry.node) ?? 0) + 1)
-  }
-  return counts
-}
-
 const countedEntriesOf = (volume: Volume): TreeEntry[] => {
-  const counts = linkCounts(volume)
-  return [...volume.values()].map(entry =>
+  const stored = [...volume.values()]
+  const nodes = stored.flatMap(entry => (entry.kind === 'file' ? [entry.node] : []))
+  return stored.map(entry =>
     entry.kind === 'file'
-      ? { path: entry.path, kind: 'file', content: entry.content, executable: entry.executable, links: counts.get(entry.node) ?? 1 }
+      ? {
+          path: entry.path,
+          kind: 'file',
+          content: entry.content,
+          executable: entry.executable,
+          links: nodes.filter(node => node === entry.node).length,
+        }
       : entry,
   )
 }
 
-export const treeOfVolume = (volume: Volume): Tree =>
-  listedTree(
-    [...volume.values()].map(entry =>
-      entry.kind === 'file' ? { path: entry.path, kind: 'file', content: entry.content, executable: entry.executable } : entry,
-    ),
-    () => true,
-  )
+export const treeOfVolume = (volume: Volume): Tree => listedTree(countedEntriesOf(volume), () => true)
 
-export const snapshotOf = (volume: Volume, selection: Selection): Tree => {
-  const selects = selectionMatcher(selection)
-  return selects === undefined ? { entries: [] } : listedTree(countedEntriesOf(volume), selects)
+export const snapshotOf = (volume: Volume, selection: Selection): Snapshot => {
+  const selected = selectionMatcher(selection)
+  return selected.ok
+    ? { kind: 'snapshot', tree: listedTree(countedEntriesOf(volume), selected.value.selects) }
+    : { kind: 'failed', reason: 'invalid-path' }
 }
 
-type Step = { readonly volume: Volume; readonly failure?: undefined } | { readonly failure: KnownChangeFailure }
+type Step = { readonly kind: 'placed'; readonly volume: Volume } | { readonly kind: 'failed'; readonly failure: KnownChangeFailure }
 
-const parentFailure = (volume: Volume, path: string): KnownChangeFailure | undefined =>
+const placed = (volume: Volume): Step => ({ kind: 'placed', volume })
+
+const failed = (failure: KnownChangeFailure): Step => ({ kind: 'failed', failure })
+
+const parentBlocks = (volume: Volume, path: string): boolean =>
   parentsOf(path).some(parent => {
     const entry = volume.get(parent)
     return entry !== undefined && entry.kind !== 'directory'
   })
-    ? 'not-a-directory'
-    : undefined
 
 const place = (volume: Volume, entry: Stored): Step => {
-  const failure = parentFailure(volume, entry.path)
-  if (failure !== undefined) return { failure }
+  if (parentBlocks(volume, entry.path)) return failed('not-a-directory')
   const next = new Map(volume)
   withParents(next, entry.path)
   next.set(entry.path, entry)
-  return { volume: next }
+  return placed(next)
 }
 
 const without = (volume: Volume, path: string): Map<string, Stored> => new Map([...volume].filter(([key]) => !isWithin(key, path)))
 
 const moved = (volume: Volume, from: string, to: string): Step => {
-  if (!volume.has(from)) return { failure: 'not-found' }
-  if (volume.has(to)) return { failure: 'exists' }
-  const failure = parentFailure(volume, to)
-  if (failure !== undefined) return { failure }
+  if (!volume.has(from)) return failed('not-found')
+  if (volume.has(to)) return failed('exists')
+  if (parentBlocks(volume, to)) return failed('not-a-directory')
   const next = without(volume, from)
   withParents(next, to)
   for (const [path, entry] of volume) {
@@ -113,44 +99,45 @@ const moved = (volume: Volume, from: string, to: string): Step => {
       next.set(at, { ...entry, path: at })
     }
   }
-  return { volume: next }
+  return placed(next)
 }
 
 const linked = (volume: Volume, from: string, to: string): Step => {
   const source = volume.get(from)
-  if (source === undefined) return { failure: 'not-found' }
-  if (source.kind === 'directory') return { failure: 'is-a-directory' }
-  if (volume.has(to)) return { failure: 'exists' }
+  if (source === undefined) return failed('not-found')
+  if (source.kind === 'directory') return failed('is-a-directory')
+  if (volume.has(to)) return failed('exists')
   return place(volume, { ...source, path: to })
 }
 
 export const stepOf = (volume: Volume, change: Change): Step => {
   if (change.kind === 'move' || change.kind === 'link') {
-    const from = normalisePath(change.from)
-    const to = normalisePath(change.to)
-    if (from === undefined || to === undefined || from === '' || to === '') return { failure: 'invalid-path' }
-    if (change.kind === 'link') return linked(volume, from, to)
-    return isWithin(to, from) ? { failure: 'invalid-path' } : moved(volume, from, to)
+    const from = changedPath(change.from)
+    const to = changedPath(change.to)
+    if (!from.ok || !to.ok) return failed('invalid-path')
+    if (change.kind === 'link') return linked(volume, from.value, to.value)
+    return isWithin(to.value, from.value) ? failed('invalid-path') : moved(volume, from.value, to.value)
   }
-  const path = normalisePath(change.path)
-  if (path === undefined || path === '') return { failure: 'invalid-path' }
+  const normalised = changedPath(change.path)
+  if (!normalised.ok) return failed('invalid-path')
+  const path = normalised.value
   const existing = volume.get(path)
   switch (change.kind) {
     case 'write':
-      if (existing?.kind === 'directory') return { failure: 'is-a-directory' }
+      if (existing?.kind === 'directory') return failed('is-a-directory')
       return place(volume, storedFile(path, change.content, change.executable))
     case 'symlink':
-      if (existing !== undefined) return { failure: 'exists' }
+      if (existing !== undefined) return failed('exists')
       return place(volume, { path, kind: 'symlink', target: change.target })
     case 'mkdir':
-      if (existing?.kind === 'directory') return { volume }
-      if (existing !== undefined) return { failure: 'exists' }
+      if (existing?.kind === 'directory') return placed(volume)
+      if (existing !== undefined) return failed('exists')
       return place(volume, { path, kind: 'directory' })
     case 'pipe':
-      if (existing !== undefined) return { failure: 'exists' }
+      if (existing !== undefined) return failed('exists')
       return place(volume, { path, kind: 'pipe' })
     case 'delete':
-      if (existing === undefined) return { failure: 'not-found' }
-      return { volume: without(volume, path) }
+      if (existing === undefined) return failed('not-found')
+      return placed(without(volume, path))
   }
 }

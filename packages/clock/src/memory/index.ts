@@ -1,7 +1,5 @@
-import { advance, durationRefusal } from '../domain/duration'
+import { advance } from '../domain/duration'
 import type { Clock, ClockState, Duration } from '../index'
-
-export { InvalidDurationError } from '../domain/duration'
 
 export interface MemoryClock extends Clock {
   readonly state: () => ClockState
@@ -12,16 +10,10 @@ export const createMemoryClock = (initial: ClockState): MemoryClock => {
   return {
     now: () => current.now,
     monotonic: () => current.monotonic,
-    wait: (duration: Duration) =>
-      new Promise<void>((resolve, reject) => {
-        const refusal = durationRefusal(duration)
-        if (refusal !== null) {
-          reject(refusal)
-          return
-        }
-        current = advance(current, duration)
-        resolve()
-      }),
+    wait: (duration: Duration) => {
+      current = advance(current, duration)
+      return Promise.resolve()
+    },
     state: () => ({ now: current.now, monotonic: current.monotonic }),
   }
 }

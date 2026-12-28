@@ -7,22 +7,23 @@ import { clearTimeout, setTimeout } from 'node:timers'
 import { concatBytes } from '@ai-swfactory-oss/bytes'
 import type { FailedChange, Files } from '@ai-swfactory-oss/files'
 
-import { captureFor, type HostFacts } from '../domain/capture'
+import { captureFor, type HostFacts } from '../capture'
 import { endingAfterLimit, type ObservedState } from '../domain/ending'
 import { contentChanges, diffWalks, insidePathsOf, snapshotIncludeOf } from '../domain/in-place'
 import { checkLocation } from '../domain/location'
-import { packageFileOf, resolving, selectTarget } from '../domain/target'
+import { fromThrowing, type Result } from '../domain/result'
+import { packageFileOf, selectTarget } from '../domain/target'
 import type {
-  CheckedLocation,
   Ending,
   Invocation,
+  LocationRefusal,
   ModuleEntryLocation,
   NativeTargetsLocation,
   NotStarted,
   NotStartedReason,
   Process,
 } from '../types'
-import { codeOf, walkRoot } from './walk'
+import { codeOf, codeTextOf, walkRoot } from './walk'
 
 export { createNodeOwnProcess } from './own-process'
 
@@ -42,31 +43,36 @@ type Ran = { readonly kind: 'ran'; readonly ending: Ending; readonly stdout: Uin
 
 const notStarted = (reason: NotStartedReason, message: string): NotStarted => ({ kind: 'not-started', reason, message })
 
-const reasonOf = (caught: unknown): NotStartedReason => {
-  const code = codeOf(caught)
+const reasonOf = (code: string): NotStartedReason => {
   if (code === 'ENOENT') return 'not-found'
   if (code === 'EACCES') return 'permission-denied'
   return 'other'
 }
 
+const didNotStart = (command: string, code: string): NotStarted =>
+  notStarted(reasonOf(code), `the program ${command} did not start: ${code}`)
+
 const notStartedBy =
   (command: string) =>
   (caught: unknown): NotStarted =>
-    notStarted(reasonOf(caught), `the program ${command} did not start: ${codeOf(caught)}`)
+    didNotStart(command, codeTextOf(codeOf(caught)))
 
 const failureText = (failure: FailedChange): string => (failure.reason === 'unrecognised' ? failure.code : failure.reason)
 
-const refusalOf = (checked: CheckedLocation): string | undefined => {
-  if (checked.kind === 'unknown-location') return `the location ${checked.location} is neither a native target table nor a module entry`
-  if (checked.kind === 'unknown-target') return `the location names the target ${checked.target}, which is not a known one`
-  return undefined
+const refusalOf = (refusal: LocationRefusal): string => {
+  switch (refusal.kind) {
+    case 'unknown-location':
+      return `the location ${refusal.location} is neither a native target table nor a module entry`
+    case 'unknown-target':
+      return `the location names the target ${refusal.target}, which is not a known one`
+  }
 }
 
 const declaredOf = (host: HostFacts, location: DeclaredLocation): Declared => {
   if ('module' in location) return { kind: 'declared', subject: `the module entry ${location.module}`, specifier: location.module }
   const selected = selectTarget(host, location.targets)
-  if (selected.kind === 'no-entry') return notStarted('unsupported-host', `the location has no entry for the target ${selected.target}`)
-  return { kind: 'declared', subject: `the target ${selected.target}`, specifier: selected.specifier }
+  if (!selected.ok) return notStarted('unsupported-host', `the location has no entry for the target ${selected.error.target}`)
+  return { kind: 'declared', subject: `the target ${selected.value.target}`, specifier: selected.value.specifier }
 }
 
 const unresolvedOf = (subject: string, specifier: string, code: string): NotStarted => {
@@ -76,32 +82,41 @@ const unresolvedOf = (subject: string, specifier: string, code: string): NotStar
 }
 
 const declaredProgramOf = (root: string, host: HostFacts, location: DeclaredLocation, invocation: Invocation): Program | NotStarted => {
-  const checked = resolving(() => checkLocation(location))
-  if (!checked.ok) return notStarted('other', `the location could not be checked: ${checked.error.code}`)
-  const refusal = refusalOf(checked.value)
-  if (refusal !== undefined) return notStarted('other', refusal)
+  const checked = checkLocation(location)
+  if (!checked.ok) return notStarted('other', refusalOf(checked.error))
   const declared = declaredOf(host, location)
   if (declared.kind === 'not-started') return declared
   const { subject, specifier } = declared
   const paths = insidePathsOf(specifier, specifier, invocation.cwd, root)
   if (paths.kind === 'refused') return notStarted('other', paths.message)
-  const resolved = resolving((): Program => {
-    const entry = createRequire(location.anchor).resolve(specifier)
-    const cwd = join(root, paths.cwd)
-    if ('module' in location) return { kind: 'program', command: execPath, args: [entry, ...invocation.args], env: invocation.env, cwd }
-    const folder = join(entry, ...packageFileOf(specifier).file.map(() => '..'))
-    const env = Object.fromEntries(Object.entries(location.env).map(([name, path]) => [name, join(folder, path)]))
-    return { kind: 'program', command: entry, args: invocation.args, env: { ...invocation.env, ...env }, cwd }
-  })
-  return resolved.ok ? resolved.value : unresolvedOf(subject, specifier, resolved.error.code)
+  const resolved = fromThrowing(
+    (): Program => {
+      const entry = createRequire(location.anchor).resolve(specifier)
+      const cwd = join(root, paths.cwd)
+      if ('module' in location) return { kind: 'program', command: execPath, args: [entry, ...invocation.args], env: invocation.env, cwd }
+      const folder = join(entry, ...packageFileOf(specifier).file.map(() => '..'))
+      const insideFolder: (readonly [string, string])[] = []
+      for (const [name, path] of Object.entries(location.env)) insideFolder.push([name, join(folder, path)])
+      const env = { ...invocation.env, ...Object.fromEntries(insideFolder) }
+      return { kind: 'program', command: entry, args: invocation.args, env, cwd }
+    },
+    caught => unresolvedOf(subject, specifier, codeTextOf(codeOf(caught))),
+  )
+  return resolved.ok ? resolved.value : resolved.error
 }
+
+const notPlaced = (caught: unknown): NotStarted =>
+  notStarted('other', `the program could not be placed inside the root: ${codeTextOf(codeOf(caught))}`)
 
 const programOf = (root: string, host: HostFacts, invocation: Invocation): Program | NotStarted => {
   const { location, args, env } = invocation
   if (typeof location !== 'string') return declaredProgramOf(root, host, location, invocation)
-  const paths = insidePathsOf(relative(resolvePath(root), resolvePath(root, location)), location, invocation.cwd, root)
-  if (paths.kind === 'refused') return notStarted('other', paths.message)
-  return { kind: 'program', command: join(resolvePath(root), paths.inside), args, env, cwd: join(root, paths.cwd) }
+  const placed = fromThrowing((): Program | NotStarted => {
+    const paths = insidePathsOf(relative(resolvePath(root), resolvePath(root, location)), location, invocation.cwd, root)
+    if (paths.kind === 'refused') return notStarted('other', paths.message)
+    return { kind: 'program', command: join(resolvePath(root), paths.inside), args, env, cwd: join(root, paths.cwd) }
+  }, notPlaced)
+  return placed.ok ? placed.value : placed.error
 }
 
 const startedOf = (timedOut: boolean, code: number | null, signal: string | null): Ending | NotStarted => {
@@ -111,43 +126,70 @@ const startedOf = (timedOut: boolean, code: number | null, signal: string | null
   return notStarted('other', 'the program ended with neither an exit code nor a signal')
 }
 
+interface WatchFailure {
+  readonly kind: 'watch-failed'
+  readonly message: string
+}
+
+const watchFailureOf = (caught: unknown): WatchFailure => {
+  if (caught instanceof Error) return { kind: 'watch-failed', message: caught.message }
+  return { kind: 'watch-failed', message: 'watching the program failed with a value that is not an Error' }
+}
+
+const errorOf = (failure: WatchFailure): Error => new Error(failure.message)
+
 const watch = (child: ChildProcess, command: string, invocation: Invocation): Promise<Ran> =>
-  new Promise(resolve => {
+  new Promise((resolve, reject) => {
     const stdout: Uint8Array[] = []
     const stderr: Uint8Array[] = []
     let timedOut = false
     let observed: ObservedState = { kind: 'running' }
-    const timer = setTimeout(() => {
-      timedOut = true
-      const { pid } = child
-      if (pid !== undefined)
-        new Promise<boolean>(resolve => {
-          resolve(kill(-pid, 'SIGKILL'))
-        }).catch(codeOf)
-    }, invocation.timeLimitMs)
-    if (child.stdout !== null) child.stdout.on('data', (chunk: Uint8Array) => stdout.push(chunk))
-    if (child.stderr !== null) child.stderr.on('data', (chunk: Uint8Array) => stderr.push(chunk))
-    child.on('error', (error: Error) => {
-      clearTimeout(timer)
-      resolve(notStarted(reasonOf(error), `the program ${command} did not start: ${codeOf(error)}`))
-    })
-    child.on('exit', (code: number | null) => {
-      if (timedOut) return
-      if (code !== null) observed = { kind: 'exited', exitCode: code }
-    })
-    child.on('close', (code: number | null, signal: string | null) => {
-      clearTimeout(timer)
-      const started = startedOf(timedOut, code, signal)
-      if (started.kind === 'not-started') {
-        resolve(started)
-        return
+    const watched = fromThrowing((): void => {
+      const timer = setTimeout(() => {
+        timedOut = true
+        const { pid } = child
+        if (pid !== undefined)
+          new Promise<boolean>(resolve => {
+            resolve(kill(-pid, 'SIGKILL'))
+          }).catch(codeOf)
+      }, invocation.timeLimitMs)
+      const stopTimer = (): Result<void, WatchFailure> =>
+        fromThrowing((): void => {
+          clearTimeout(timer)
+        }, watchFailureOf)
+      if (child.stdout !== null) child.stdout.on('data', (chunk: Uint8Array) => stdout.push(chunk))
+      if (child.stderr !== null) child.stderr.on('data', (chunk: Uint8Array) => stderr.push(chunk))
+      child.on('error', (error: Error) => {
+        const stopped = stopTimer()
+        if (!stopped.ok) {
+          reject(errorOf(stopped.error))
+          return
+        }
+        resolve(didNotStart(command, codeTextOf(codeOf(error))))
+      })
+      child.on('exit', (code: number | null) => {
+        if (timedOut) return
+        if (code !== null) observed = { kind: 'exited', exitCode: code }
+      })
+      child.on('close', (code: number | null, signal: string | null) => {
+        const stopped = stopTimer()
+        if (!stopped.ok) {
+          reject(errorOf(stopped.error))
+          return
+        }
+        const started = startedOf(timedOut, code, signal)
+        if (started.kind === 'not-started') {
+          resolve(started)
+          return
+        }
+        resolve({ kind: 'ran', ending: endingAfterLimit(started, observed), stdout: concatBytes(stdout), stderr: concatBytes(stderr) })
+      })
+      if (child.stdin !== null) {
+        child.stdin.on('error', () => undefined)
+        child.stdin.end(invocation.stdin)
       }
-      resolve({ kind: 'ran', ending: endingAfterLimit(started, observed), stdout: concatBytes(stdout), stderr: concatBytes(stderr) })
-    })
-    if (child.stdin !== null) {
-      child.stdin.on('error', () => undefined)
-      child.stdin.end(invocation.stdin)
-    }
+    }, watchFailureOf)
+    if (!watched.ok) reject(errorOf(watched.error))
   })
 
 const run = ({ command, args, env, cwd }: Program, invocation: Invocation): Promise<Ran> =>

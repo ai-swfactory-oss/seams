@@ -40,6 +40,11 @@
   "files": [
     "dist",
     "src",
+    "!src/**/*.spec.ts",
+    "!dist/**/*.spec.*",
     "!dist/**/*.tgz"
-  ]
+  ],
+  "dependencies": {
+    "@ai-swfactory-oss/fp": "2.0.0"
+  }
 }

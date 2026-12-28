@@ -1,2 +1,3 @@
 TerminalProbe: interface TerminalProbe { readonly writes: readonly TerminalWrite[]; }
-generateTerminalState: const generateTerminalState: (probe: TerminalProbe, ports: { readonly terminal: Terminal; }) => Promise<TerminalState>
+TerminalProbeFailure: interface TerminalProbeFailure { readonly kind: 'write-failed'; readonly write: TerminalWrite; }
+generateTerminalState: const generateTerminalState: (probe: TerminalProbe, ports: { readonly terminal: Terminal; }) => Promise<Result<TerminalState, TerminalProbeFailure>>

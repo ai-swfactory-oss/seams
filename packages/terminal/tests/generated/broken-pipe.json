@@ -6,5 +6,8 @@
       "text": "to a reader that is there\n"
     }
   ],
-  "closed": ["stdout"]
+  "closed": ["stdout"],
+  "writes": {
+    "kind": "immediate"
+  }
 }

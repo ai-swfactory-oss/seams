@@ -1,4 +1,4 @@
-import type { HttpHeaders, HttpRequestJson } from '../types'
+import type { HttpHeaders, HttpRequest } from '../types'
 
 const sameHeaders = (a: HttpHeaders, b: HttpHeaders): boolean =>
   a.length === b.length &&
@@ -7,5 +7,11 @@ const sameHeaders = (a: HttpHeaders, b: HttpHeaders): boolean =>
     return other?.[0] === name && other[1] === value
   })
 
-export const sameRequest = (a: HttpRequestJson, b: HttpRequestJson): boolean =>
-  a.method === b.method && a.url === b.url && a.body === b.body && a.timeLimitMs === b.timeLimitMs && sameHeaders(a.headers, b.headers)
+const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((byte, index) => b[index] === byte)
+
+export const sameRequest = (a: HttpRequest, b: HttpRequest): boolean =>
+  a.method === b.method &&
+  a.url === b.url &&
+  sameBytes(a.body, b.body) &&
+  a.timeLimitMs === b.timeLimitMs &&
+  sameHeaders(a.headers, b.headers)

@@ -85,6 +85,26 @@ describe('the node adapter on the three location forms', () => {
   })
 })
 
+describe('what the child of an in-place run gets', () => {
+  it('an in-place run gets exactly the environment of its invocation', () => {
+    expect(generated.cases.filter(entry => entry.name === 'environment')).toStrictEqual([
+      {
+        name: 'environment',
+        execution: { kind: 'exited', exitCode: 0, stdout: 'R1JFRVRJTkc9aGVsbG8K', stderr: '', changes: [] },
+      },
+    ])
+  })
+
+  it('an in-place run gets the working directory and stdin of its invocation', () => {
+    expect(generated.cases.filter(entry => entry.name === 'where-and-stdin')).toStrictEqual([
+      {
+        name: 'where-and-stdin',
+        execution: { kind: 'exited', exitCode: 0, stdout: 'PHJvb3Q+L3N1Ygppbgo=', stderr: '', changes: [] },
+      },
+    ])
+  })
+})
+
 describe('the node adapter that looks for no changes', () => {
   it('an uncaptured run returns its ending and output and looks for no changes', () => {
     expect(generated.cases.filter(entry => entry.name === 'uncaptured-run')).toStrictEqual([

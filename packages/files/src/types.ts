@@ -3,7 +3,7 @@ export interface FileEntry {
   readonly kind: 'file'
   readonly content: Uint8Array
   readonly executable: boolean
-  readonly links?: number
+  readonly links: number
 }
 
 export interface SymlinkEntry {
@@ -39,6 +39,28 @@ export interface DuplicatePath {
 }
 
 export type CheckedTree = { readonly kind: 'tree'; readonly tree: Tree } | NonEmptyDirectory | DuplicatePath
+
+export interface InvalidPath {
+  readonly kind: 'invalid-path'
+  readonly path: string
+}
+
+export interface InvalidContent {
+  readonly kind: 'invalid-content'
+  readonly path: string
+}
+
+export type TreeRefusal = NonEmptyDirectory | DuplicatePath | InvalidContent
+
+export interface MalformedTreeJson {
+  readonly kind: 'malformed-tree-json'
+  readonly at: string
+}
+
+export interface MalformedChangesJson {
+  readonly kind: 'malformed-changes-json'
+  readonly at: string
+}
 
 export interface Selection {
   readonly root: string
@@ -78,16 +100,19 @@ export type WriteLineOutcome =
   | { readonly kind: 'written' }
   | { readonly kind: 'no-reader' }
   | { readonly kind: 'failed'; readonly reason: 'not-a-pipe' }
+  | FailedChange
+
+export type PipeLine = { readonly kind: 'line'; readonly text: string } | FailedChange
 
 export interface Files {
   readonly snapshot: (selection: Selection) => Promise<Snapshot>
   readonly apply: (changes: readonly Change[]) => Promise<readonly ChangeOutcome[]>
-  readonly readLines: (path: string, options: { readonly signal: AbortSignal }) => AsyncIterable<string>
+  readonly readLines: (path: string, options: { readonly signal: AbortSignal }) => AsyncIterable<PipeLine>
   readonly writeLine: (path: string, line: string) => Promise<WriteLineOutcome>
 }
 
 export type TreeEntryJson =
-  | { readonly path: string; readonly kind: 'file'; readonly content: string; readonly executable: boolean; readonly links?: number }
+  | { readonly path: string; readonly kind: 'file'; readonly content: string; readonly executable: boolean; readonly links: number }
   | SymlinkEntry
   | DirectoryEntry
   | PipeEntry

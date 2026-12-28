@@ -39,7 +39,7 @@ A `{kind: 'pipe', path}` change makes a named pipe, and fails with `exists` on a
   - A `pipe` change fails with `unsupported`: Node has no call that creates a named pipe, and ai-swfactory-oss/seams#131 moves creating one to the process port.
 - **Named pipes:** `readLines` opens a named pipe on the disk for reading and writing, so it never waits for a writer and never ends until its signal aborts. `writeLine` opens the pipe for writing without blocking and answers `no-reader` when no reader holds it.
 
-The memory adapter gives the same results: `tests/generated/node-results.json` records real runs of the node adapter, and a spec replays each of them over the memory adapter. The `pipe` change is the one result it names as different.
+`tests/generated/node-results.json` records real runs of the node adapter. The memory adapter differs from it in the `pipe` change, which it applies.
 
 ## Licence
 

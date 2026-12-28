@@ -1,5 +1,5 @@
-InvalidBase64Error: class InvalidBase64Error extends Error { readonly text: string; constructor(text: string); }
+InvalidBase64: interface InvalidBase64 { readonly kind: 'invalid-base64'; readonly length: number; }
 concatBytes: const concatBytes: (parts: readonly Uint8Array[]) => Uint8Array
-decodeBase64: const decodeBase64: (text: string) => Uint8Array
+decodeBase64: const decodeBase64: (text: string) => Result<Uint8Array, InvalidBase64>
 encodeBase64: const encodeBase64: (bytes: Uint8Array) => string
 encodeHex: const encodeHex: (bytes: Uint8Array) => string

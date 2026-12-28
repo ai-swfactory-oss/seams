@@ -1,9 +1,19 @@
-import { packTar, unpackTar } from '@ai-swfactory-oss/archive'
-import { type Change, normalisePath, type Tree, type TreeEntry } from '@ai-swfactory-oss/files'
+import { type Change, type InvalidPath, normalisePath, type Tree, type TreeEntry } from '@ai-swfactory-oss/files'
+import { err, fromThrowing, ok, type Result } from '@ai-swfactory-oss/fp'
 
-import type { Ending, Execution, Invocation, Location, NotStarted, NotStartedReason, Process, ProgramIdentity } from '../types'
+import { changesFromUpper, type OverlayChange, type UpperEntry } from '../overlay'
+import type {
+  Ending,
+  Execution,
+  ExecutionRefusal,
+  Invocation,
+  Location,
+  NotStarted,
+  NotStartedReason,
+  Process,
+  ProgramIdentity,
+} from '../types'
 import { endingAfterLimit, type ObservedState } from './ending'
-import { changesFromUpper, type OverlayChange, type UpperEntry } from './overlay'
 
 export interface ContainerEngine {
   readonly program: ProgramIdentity
@@ -28,7 +38,14 @@ const NO_INPUT: Tree = { entries: [] }
 
 const decoder = new TextDecoder()
 
-type Ran = { readonly kind: 'ran'; readonly stdout: string; readonly bytes: Uint8Array } | NotStarted
+type Ran = { readonly kind: 'ran'; readonly stdout: string; readonly bytes: Uint8Array } | NotStarted | ExecutionRefusal
+
+type Started =
+  | { readonly kind: 'started'; readonly ending: Ending; readonly stdout: Uint8Array; readonly stderr: Uint8Array }
+  | NotStarted
+  | ExecutionRefusal
+
+type HostCheck = { readonly kind: 'linux' } | NotStarted | ExecutionRefusal
 
 interface ContainerState {
   readonly running: boolean
@@ -38,30 +55,42 @@ interface ContainerState {
 
 const notStarted = (reason: NotStartedReason, message: string): NotStarted => ({ kind: 'not-started', reason, message })
 
-const parsedJson = (text: string): unknown => {
-  try {
-    const parsed: unknown = JSON.parse(text)
-    return parsed
-  } catch {
-    return undefined
-  }
+interface NotRead {
+  readonly kind: 'not-read'
+}
+
+const NOT_READ: NotRead = { kind: 'not-read' }
+
+const notRead = (): NotRead => NOT_READ
+
+const parseClientOs = (client: unknown): Result<string, NotRead> => {
+  if (typeof client !== 'object' || client === null) return err(NOT_READ)
+  const fields: readonly (readonly [string, unknown])[] = Object.entries(client)
+  const os = fields.find(([key]) => key.toLowerCase() === 'os')?.[1]
+  if (typeof os !== 'string') return err(NOT_READ)
+  return ok(os.toLowerCase())
+}
+
+const parseState = (state: unknown): Result<ContainerState, NotRead> => {
+  if (typeof state !== 'object' || state === null) return err(NOT_READ)
+  if (!('Running' in state) || !('Status' in state) || !('ExitCode' in state)) return err(NOT_READ)
+  const { Running: running, Status: status, ExitCode: exitCode } = state
+  if (typeof running !== 'boolean' || typeof status !== 'string' || typeof exitCode !== 'number') return err(NOT_READ)
+  return ok({ running, status, exitCode })
 }
 
 const clientOsOf = (text: string): string | undefined => {
-  const client = parsedJson(text)
-  if (typeof client !== 'object' || client === null) return undefined
-  const fields: readonly (readonly [string, unknown])[] = Object.entries(client)
-  const os = fields.find(([key]) => key.toLowerCase() === 'os')?.[1]
-  return typeof os === 'string' ? os.toLowerCase() : undefined
+  const read = fromThrowing((): Result<string, NotRead> => parseClientOs(JSON.parse(text)), notRead)
+  if (!read.ok) return undefined
+  if (!read.value.ok) return undefined
+  return read.value.value
 }
 
 const stateOf = (text: string): ContainerState | undefined => {
-  const state = parsedJson(text)
-  if (typeof state !== 'object' || state === null) return undefined
-  if (!('Running' in state) || !('Status' in state) || !('ExitCode' in state)) return undefined
-  const { Running: running, Status: status, ExitCode: exitCode } = state
-  if (typeof running !== 'boolean' || typeof status !== 'string' || typeof exitCode !== 'number') return undefined
-  return { running, status, exitCode }
+  const read = fromThrowing((): Result<ContainerState, NotRead> => parseState(JSON.parse(text)), notRead)
+  if (!read.ok) return undefined
+  if (!read.value.ok) return undefined
+  return read.value.value
 }
 
 const observedOf = (state: ContainerState | undefined): ObservedState => {
@@ -69,14 +98,32 @@ const observedOf = (state: ContainerState | undefined): ObservedState => {
   return !state.running && state.status === 'exited' ? { kind: 'exited', exitCode: state.exitCode } : { kind: 'running' }
 }
 
-const endingFields = (ending: Ending): Ending => {
-  switch (ending.kind) {
+const endingFields = (execution: Execution): Started => {
+  switch (execution.kind) {
+    case 'not-started':
+      return execution
+    case 'unknown-invocation':
+      return execution
+    case 'repeated-input-path':
+      return execution
+    case 'unread-changes':
+      return failureOf(execution, 'start')
     case 'exited':
-      return { kind: 'exited', exitCode: ending.exitCode }
+      return {
+        kind: 'started',
+        ending: { kind: 'exited', exitCode: execution.exitCode },
+        stdout: execution.stdout,
+        stderr: execution.stderr,
+      }
     case 'timed-out':
-      return { kind: 'timed-out' }
+      return { kind: 'started', ending: { kind: 'timed-out' }, stdout: execution.stdout, stderr: execution.stderr }
     case 'signalled':
-      return { kind: 'signalled', signal: ending.signal }
+      return {
+        kind: 'started',
+        ending: { kind: 'signalled', signal: execution.signal },
+        stdout: execution.stdout,
+        stderr: execution.stderr,
+      }
   }
 }
 
@@ -87,9 +134,13 @@ const parentsOf = (path: string): string[] => {
 
 const withParents = (paths: Iterable<string>): Set<string> => new Set([...paths].flatMap(path => [path, ...parentsOf(path)]))
 
-const underRoot = (root: string, path: string): string | undefined => {
+type UnderRoot = { readonly kind: 'outside' } | { readonly kind: 'inside'; readonly path: string } | InvalidPath
+
+const underRoot = (root: string, path: string): UnderRoot => {
   const prefix = `${root}/`
-  return path.startsWith(prefix) ? normalisePath(path.slice(prefix.length)) : undefined
+  if (!path.startsWith(prefix)) return { kind: 'outside' }
+  const normalised = normalisePath(path.slice(prefix.length))
+  return normalised.ok ? { kind: 'inside', path: normalised.value } : normalised.error
 }
 
 interface DiffLine {
@@ -97,14 +148,30 @@ interface DiffLine {
   readonly path: string
 }
 
-const diffOf = (root: string, text: string): DiffLine[] =>
-  text.split('\n').flatMap(line => {
+const diffOf = (root: string, text: string): Result<DiffLine[], InvalidPath> => {
+  const lines: DiffLine[] = []
+  for (const line of text.split('\n')) {
     const mark = line.slice(0, 1)
-    const path = underRoot(root, line.slice(2).trim())
-    return line.slice(1, 2) === ' ' && ['A', 'C', 'D'].includes(mark) && path !== undefined && path !== '' ? [{ mark, path }] : []
-  })
+    if (line.slice(1, 2) === ' ' && ['A', 'C', 'D'].includes(mark)) {
+      const placed = underRoot(root, line.slice(2).trim())
+      switch (placed.kind) {
+        case 'outside':
+          break
+        case 'invalid-path':
+          return err(placed)
+        case 'inside':
+          if (placed.path !== '') lines.push({ mark, path: placed.path })
+          break
+      }
+    }
+  }
+  return ok(lines)
+}
 
-const finalTreeOf = (bytes: Uint8Array): ReadonlyMap<string, TreeEntry> | undefined => {
+const finalTreeOf = (
+  unpackTar: (bytes: Uint8Array) => { readonly kind: 'tree'; readonly tree: Tree } | { readonly kind: 'malformed' },
+  bytes: Uint8Array,
+): ReadonlyMap<string, TreeEntry> | undefined => {
   const unpacked = unpackTar(bytes)
   if (unpacked.kind !== 'tree') return undefined
   return new Map(
@@ -148,19 +215,72 @@ const changeOf = (change: OverlayChange, upper: readonly UpperEntry[]): Change[]
   return entry?.kind === 'file' ? [{ kind: 'write', path: entry.path, content: entry.content, executable: change.executable }] : []
 }
 
-const inputTarOf = (root: string, input: Tree): Uint8Array =>
+const inputTarOf = (packTar: (tree: Tree) => Uint8Array, root: string, input: Tree): Uint8Array =>
   packTar({
     entries: [{ path: root, kind: 'directory' }, ...input.entries.map(entry => ({ ...entry, path: `${root}/${entry.path}` }))],
   })
 
-const failureOf = (execution: Execution, step: string): NotStarted => {
-  if (execution.kind === 'not-started') return execution
-  const detail = decoder.decode(execution.stderr).trim()
+const engineFailure = (stderr: Uint8Array, step: string): NotStarted => {
+  const detail = decoder.decode(stderr).trim()
   return notStarted('other', `the container engine's ${step} did not succeed${detail === '' ? '' : `: ${detail}`}`)
 }
 
-export const createContainerProcess = (data: ContainerProcessData, ports: { readonly process: Process }): Process => {
-  const relativeRoot = (data.root.startsWith('/') ? normalisePath(data.root.slice(1)) : undefined) ?? ''
+const failureOf = (execution: Execution, step: string): NotStarted | ExecutionRefusal => {
+  switch (execution.kind) {
+    case 'not-started':
+      return execution
+    case 'unknown-invocation':
+      return execution
+    case 'repeated-input-path':
+      return execution
+    case 'unread-changes':
+      return engineFailure(execution.stderr, step)
+    case 'exited':
+      return engineFailure(execution.stderr, step)
+    case 'timed-out':
+      return engineFailure(execution.stderr, step)
+    case 'signalled':
+      return engineFailure(execution.stderr, step)
+  }
+}
+
+const afterRemoval = (removed: Execution, outcome: Execution): Execution => {
+  switch (removed.kind) {
+    case 'unknown-invocation':
+      return removed
+    case 'repeated-input-path':
+      return removed
+    case 'not-started':
+      return outcome
+    case 'unread-changes':
+      return outcome
+    case 'exited':
+      return outcome
+    case 'timed-out':
+      return outcome
+    case 'signalled':
+      return outcome
+  }
+}
+
+const relativeRootOf = (root: string): Result<string, NotStarted> => {
+  const refused = err(notStarted('other', `the container root is not an absolute directory below /: ${root}`))
+  if (!root.startsWith('/')) return refused
+  const normalised = normalisePath(root.slice(1))
+  return normalised.ok && normalised.value !== '' ? ok(normalised.value) : refused
+}
+
+export const createContainerProcess = (
+  data: ContainerProcessData,
+  ports: { readonly process: Process },
+  tar: {
+    readonly packTar: (tree: Tree) => Uint8Array
+    readonly unpackTar: (bytes: Uint8Array) => { readonly kind: 'tree'; readonly tree: Tree } | { readonly kind: 'malformed' }
+  },
+): Result<Process, NotStarted> => {
+  const checkedRoot = relativeRootOf(data.root)
+  if (!checkedRoot.ok) return checkedRoot
+  const relativeRoot = checkedRoot.value
   const root = `/${relativeRoot}`
 
   const engineStep = (stdin: Uint8Array): Pick<Invocation, 'env' | 'stdin' | 'timeLimitMs'> => ({
@@ -186,45 +306,48 @@ export const createContainerProcess = (data: ContainerProcessData, ports: { read
   }
 
   let clientOs: Promise<Ran> | undefined
-  const hostRefusal = async (): Promise<NotStarted | undefined> => {
+  const hostCheck = async (): Promise<HostCheck> => {
     clientOs ??= ran('version', ['version', '--format', '{{json .Client}}'], engineStep(new Uint8Array()))
     const version = await clientOs
     if (version.kind !== 'ran') return version
     const os = clientOsOf(version.stdout)
     if (os === undefined) return notStarted('other', 'the container engine did not report its client OS')
     return os === 'linux'
-      ? undefined
+      ? { kind: 'linux' }
       : notStarted('unsupported-host', `the container adapter runs on linux only, and the engine client runs on ${os}`)
   }
 
   const runIn = async (id: string, invocation: Invocation): Promise<Execution> => {
-    const copied = await ran('copy in', ['cp', '-', `${id}:/`], engineStep(inputTarOf(relativeRoot, invocation.input)))
+    const copied = await ran('copy in', ['cp', '-', `${id}:/`], engineStep(inputTarOf(tar.packTar, relativeRoot, invocation.input)))
     if (copied.kind !== 'ran') return copied
-    const started = await engine(['start', '-a', ...(invocation.stdin.length === 0 ? [] : ['-i']), id], {
-      env: {},
-      stdin: invocation.stdin,
-      timeLimitMs: invocation.timeLimitMs,
-    })
-    if (started.kind === 'not-started') return started
-    if (started.kind === 'unread-changes') return failureOf(started, 'start')
+    const started = endingFields(
+      await engine(['start', '-a', ...(invocation.stdin.length === 0 ? [] : ['-i']), id], {
+        env: {},
+        stdin: invocation.stdin,
+        timeLimitMs: invocation.timeLimitMs,
+      }),
+    )
+    if (started.kind !== 'started') return started
     const inspected = await ran('inspect', ['inspect', '--format', '{{json .State}}', id], engineStep(new Uint8Array()))
-    const ending = endingAfterLimit(endingFields(started), observedOf(inspected.kind === 'ran' ? stateOf(inspected.stdout) : undefined))
+    if (inspected.kind === 'unknown-invocation' || inspected.kind === 'repeated-input-path') return inspected
+    const ending = endingAfterLimit(started.ending, observedOf(inspected.kind === 'ran' ? stateOf(inspected.stdout) : undefined))
     const diffed = await ran('diff', ['diff', id], engineStep(new Uint8Array()))
     if (diffed.kind !== 'ran') return diffed
+    const diff = diffOf(root, diffed.stdout)
+    if (!diff.ok) return notStarted('other', `the container engine's diff names a path that is not normal: ${diff.error.path}`)
     const copiedOut = await ran('copy out', ['cp', `${id}:${root}`, '-'], engineStep(new Uint8Array()))
     if (copiedOut.kind !== 'ran') return copiedOut
-    const final = finalTreeOf(copiedOut.bytes)
+    const final = finalTreeOf(tar.unpackTar, copiedOut.bytes)
     if (final === undefined) return notStarted('other', `the container engine's copy out of ${root} is not a tar`)
-    const upper = upperOf(diffOf(root, diffed.stdout), final, invocation.input)
+    const upper = upperOf(diff.value, final, invocation.input)
     const changes = changesFromUpper(upper, invocation.input).flatMap(change => changeOf(change, upper))
     return { ...ending, stdout: started.stdout, stderr: started.stderr, changes }
   }
 
-  return {
+  const container: Process = {
     execute: async invocation => {
-      if (relativeRoot === '') return notStarted('other', `the container root is not an absolute directory below /: ${data.root}`)
-      const refusal = await hostRefusal()
-      if (refusal !== undefined) return refusal
+      const host = await hostCheck()
+      if (host.kind !== 'linux') return host
       const mapped = data.images[imageKeyOf(invocation.program)]
       if (mapped === undefined) return notStarted('not-found', `no image is mapped for ${imageKeyOf(invocation.program)}`)
       const names = Object.keys(invocation.env).sort()
@@ -245,11 +368,10 @@ export const createContainerProcess = (data: ContainerProcessData, ports: { read
       )
       if (created.kind !== 'ran') return created
       const id = created.stdout.trim()
-      try {
-        return await runIn(id, invocation)
-      } finally {
-        await engine(['rm', '-f', id], engineStep(new Uint8Array()))
-      }
+      const outcome = await runIn(id, invocation)
+      const removed = await engine(['rm', '-f', id], engineStep(new Uint8Array()))
+      return afterRemoval(removed, outcome)
     },
   }
+  return ok(container)
 }

@@ -1,5 +1,3 @@
-export const escapeGlob = (path: string): string => path.replace(/[\\*?{}[\],]/gu, '\\$&')
-
 const expandBraces = (pattern: string): string[] => {
   let open = -1
   let depth = 0
@@ -33,41 +31,60 @@ const expandBraces = (pattern: string): string[] => {
   return [pattern]
 }
 
-const escapeChar = (char: string): string => (/[\\^$.|+()[\]{}*?]/.test(char) ? `\\${char}` : char)
+type Token = { readonly kind: 'literal'; readonly char: string } | { readonly kind: 'one' } | { readonly kind: 'any' }
 
-const segmentSource = (segment: string): string => {
-  const chars = Array.from(segment)
-  let source = ''
-  for (let index = 0; index < chars.length; index += 1) {
-    const char = chars[index] ?? ''
-    const next = chars[index + 1]
-    if (char === '\\' && next !== undefined) {
-      source += escapeChar(next)
-      index += 1
-    } else source += char === '*' ? '[^/]*' : char === '?' ? '[^/]' : escapeChar(char)
+type Part = { readonly kind: 'segment'; readonly tokens: readonly Token[] } | { readonly kind: 'segments' }
+
+const ONE: Token = { kind: 'one' }
+
+const ANY: Token = { kind: 'any' }
+
+const SEGMENTS: Part = { kind: 'segments' }
+
+const tokensOf = (segment: string): Token[] => {
+  const tokens: Token[] = []
+  let escaped = false
+  for (const char of Array.from(segment)) {
+    if (escaped) {
+      tokens.push({ kind: 'literal', char })
+      escaped = false
+    } else if (char === '\\') escaped = true
+    else tokens.push(char === '*' ? ANY : char === '?' ? ONE : { kind: 'literal', char })
   }
-  return source
+  if (escaped) tokens.push({ kind: 'literal', char: '\\' })
+  return tokens
 }
 
-const patternSource = (pattern: string): string => {
-  const segments = pattern.split('/').filter(segment => segment !== '' && segment !== '.')
-  let source = ''
-  let needsSeparator = false
-  segments.forEach((segment, index) => {
-    const last = index === segments.length - 1
-    if (segment === '**') {
-      if (last) source += needsSeparator ? '(?:/.*)?' : '.*'
-      else source += needsSeparator ? '(?:/.*)?/' : '(?:.*/)?'
-      needsSeparator = false
-    } else {
-      source += `${needsSeparator ? '/' : ''}${segmentSource(segment)}`
-      needsSeparator = true
-    }
-  })
-  return `^${source}$`
+const partsOf = (pattern: string): Part[] =>
+  pattern
+    .split('/')
+    .filter(segment => segment !== '' && segment !== '.')
+    .map((segment): Part => (segment === '**' ? SEGMENTS : { kind: 'segment', tokens: tokensOf(segment) }))
+
+const skips = (count: number): number[] => Array.from({ length: count + 1 }, (_, skip) => skip)
+
+const charsMatch = (tokens: readonly Token[], chars: readonly string[]): boolean => {
+  const [token, ...rest] = tokens
+  if (token === undefined) return chars.length === 0
+  if (token.kind === 'any') return skips(chars.length).some(skip => charsMatch(rest, chars.slice(skip)))
+  const [char] = chars
+  if (char === undefined) return false
+  return (token.kind === 'one' || token.char === char) && charsMatch(rest, chars.slice(1))
+}
+
+const segmentsMatch = (parts: readonly Part[], segments: readonly string[]): boolean => {
+  const [part, ...rest] = parts
+  if (part === undefined) return segments.length === 0
+  if (part.kind === 'segments') return skips(segments.length).some(skip => segmentsMatch(rest, segments.slice(skip)))
+  const [segment] = segments
+  if (segment === undefined) return false
+  return charsMatch(part.tokens, Array.from(segment)) && segmentsMatch(rest, segments.slice(1))
 }
 
 export const globMatcher = (pattern: string): ((path: string) => boolean) => {
-  const expressions = expandBraces(pattern).map(expanded => new RegExp(patternSource(expanded), 'u'))
-  return path => expressions.some(expression => expression.test(path))
+  const alternatives = expandBraces(pattern).map(partsOf)
+  return path => {
+    const segments = path === '' ? [] : path.split('/')
+    return alternatives.some(parts => segmentsMatch(parts, segments))
+  }
 }
