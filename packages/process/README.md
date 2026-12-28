@@ -1,6 +1,6 @@
 # @ai-swfactory-oss/process
 
-The process port: an invocation in, an execution out, with file changes returned. Its memory adapter answers from a lookup table that ignores the program's location, and its generator records entries from a real adapter.
+The process port: an invocation in, an execution out, with file changes returned. A second interface runs a program attached to its caller's streams. The memory adapter answers from a lookup table that ignores the program's location, and the generator records entries from a real adapter.
 
 ## The container adapter
 
@@ -59,6 +59,35 @@ A failed run leaves its partial writes in `root`. When changed contents couldn't
 - The location, the working folder, the environment, stdin, the time limit, the endings and the not-started reasons are those of `createNodeProcess`.
 - No PATH is read. Resolve a bare program name before the call.
 - `input` describes the files the caller has already put in `root`. The adapter neither writes it into `root` nor compares it with `root`.
+
+## Attached runs
+
+`AttachProcess` is an interface of its own beside `Process`, with one operation: `attach(invocation, stdio)`. It runs a program with the caller's stdin, stdout and stderr, and returns how the program ended. `createNodeAttachProcess({ root, host })`, from `@ai-swfactory-oss/process/node`, implements it on Linux and macOS. The container adapter does not offer it.
+
+- The invocation holds the program, its location, args, cwd and env, with the meaning they have for `createNodeProcess`. It has no input tree, no stdin bytes and no time limit.
+- `stdio` holds `stdin`, `stdout` and `stderr`. Each is `{ kind: 'shared' }`, and the program uses the caller's own stream, or `given`:
+  - `{ kind: 'given', stream }` for stdin, an `AsyncIterable<Uint8Array>`. Each chunk reaches the program as it arrives, and the program's stdin is closed when the stream ends.
+  - `{ kind: 'given', collector }` for stdout and stderr. `collector.write(chunk)` answers `written`, `closed` or `failed`, and the next chunk of that stream waits for the answer. After `closed` or `failed` that stream of the program is closed, and the collector gets nothing more.
+- The outcome is `exited` with the exit code, `signalled` with the signal, or `not-started` with the reasons of `createNodeProcess`. `attach` never throws.
+- `attach-failed` means that the program was started and its run could not be followed, for example because a given stream or a collector rejected. That stream of the program is closed, and `attach` still waits for the program to end before it answers.
+- With a collector, `attach` returns once the stream is closed. A process that the program left running and that still holds the stream keeps it open.
+- When the program ends while a read of a given stdin is still open, `attach` returns without waiting for the read. The read itself is not cancelled, so it can take one more chunk from its source.
+
+The program runs in the caller's process group, so it keeps the caller's terminal. While it runs, SIGINT, SIGTERM, SIGHUP and SIGQUIT received by the caller are forwarded to it, and they do not end the caller. At a terminal, Ctrl-C reaches the program twice: once from the terminal, which signals the whole process group, and once forwarded by the caller.
+
+`endOwnProcessAs(ending)`, from the same entry, ends the calling process as the program ended: with the same exit code, or by the same signal. Output that the caller has already written is written out first. The function removes the caller's own listeners for that signal. It returns only when the process could not be ended, with `end-failed` and a message. This happens, for example, when the process is the first one in a container, which the system does not end by its own signal.
+
+### Recorded attached runs
+
+`generateAttachedEntries({ runs }, { process })`, from `@ai-swfactory-oss/process/generate`, runs attached invocations through the adapter it is given and records each as an entry `{ invocation, attached }`.
+
+- It always gives the program an empty stdin, because the entry holds no stdin.
+- `attached` holds the ending and the bytes of stdout and stderr. The order between the two streams is not recorded. A run that did not start is recorded with its not-started outcome.
+- A run that ends `attach-failed` is not recorded. The generator returns that result with the number of the run.
+
+These entries stand in the same `entries` as those of `execute`. A state may hold both forms, and a call of one operation never matches an entry of the other.
+
+The memory adapter's `attach` writes the recorded bytes to the given collectors and returns the recorded outcome, also when a collector answers `closed` or `failed`. It writes nothing for a shared stream and reads no stdin. An invocation that is not recorded is answered with `unknown-attached-invocation`. `createMemoryCollector({ written: [] })`, from `@ai-swfactory-oss/process/memory`, is a collector that keeps what it receives: `state().written` holds one base64 text per write, in call order.
 
 ## The calling process's own exit code
 

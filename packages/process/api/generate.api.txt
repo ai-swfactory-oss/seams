@@ -1,10 +1,15 @@
+AttachedGeneration: interface AttachedGeneration { readonly runs: readonly AttachedProcessRun[]; }
+AttachedProcessRun: interface AttachedProcessRun { readonly invocation: AttachedInvocationJson; readonly location: Location; }
+GeneratedAttachedEntries: type GeneratedAttachedEntries = { readonly kind: 'entries'; readonly state: ProcessState; } | RefusedAttachedRun;
 GeneratedProcessEntries: type GeneratedProcessEntries = { readonly kind: 'entries'; readonly state: ProcessState; } | RefusedRun;
 ProcessGeneration: interface ProcessGeneration { readonly runs: readonly ProcessRun[]; }
 ProcessRun: interface ProcessRun { readonly invocation: InvocationJson; readonly location: Location; }
+RefusedAttachedRun: type RefusedAttachedRun = (LocationRefusal | AttachFailed | UnknownAttachedInvocation) & { readonly run: number; };
 RefusedRun: type RefusedRun = (InvocationRefusal | ExecutionRefusal | ContainerNotRemoved) & { readonly run: number; };
 checkLocation: const checkLocation: (value: unknown) => Result<Location, LocationRefusal>
 executionFromJson: const executionFromJson: (json: ExecutionJson) => Result<RecordedExecution, ExecutionContentRefusal>
 executionToJson: const executionToJson: (execution: RecordedExecution) => ExecutionJson
+generateAttachedEntries: const generateAttachedEntries: (call: AttachedGeneration, ports: { readonly process: AttachProcess; }) => Promise<GeneratedAttachedEntries>
 generateProcessEntries: const generateProcessEntries: (call: ProcessGeneration, ports: { readonly process: Process; }) => Promise<GeneratedProcessEntries>
 invocationFromJson: const invocationFromJson: (json: InvocationJson, location: Location) => Result<Invocation, InvocationRefusal>
 invocationToJson: const invocationToJson: (invocation: Invocation) => InvocationJson

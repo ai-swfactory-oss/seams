@@ -1,7 +1,9 @@
 import { assert, beforeAll, describe, expect, it } from 'vitest'
 
-import type { Invocation, InvocationJson, ProcessEntryJson, ProcessState } from '../types'
-import { createMemoryProcess, type MemoryProcess } from './index'
+import generated from '../../tests/generated/node-results.json'
+import { parseProcessState } from '../generate/index'
+import type { AttachOutcome, Invocation, InvocationJson, ProcessEntryJson, ProcessState } from '../types'
+import { createMemoryCollector, createMemoryProcess, type MemoryCollectorState, type MemoryProcess } from './index'
 
 const WITHOUT_INPUT: InvocationJson = {
   program: { package: '@ai-swfactory-oss/yamllint', version: '1.37.1' },
@@ -120,6 +122,38 @@ describe('the memory process with no entry for an invocation', () => {
         stdin: '',
         timeLimitMs: 30000,
       },
+    })
+  })
+})
+
+describe('the memory process with a generated attached run', () => {
+  let replayed: { readonly outcome: AttachOutcome; readonly stdout: MemoryCollectorState; readonly stderr: MemoryCollectorState }
+
+  beforeAll(async () => {
+    const state = parseProcessState(JSON.parse(generated.attachRecorder.state))
+    assert(state.ok, 'the generated state is refused')
+    const created = createMemoryProcess(state.value)
+    assert(created.kind === 'process', 'the memory process state is refused')
+    const stdout = createMemoryCollector({ written: [] })
+    const stderr = createMemoryCollector({ written: [] })
+    const outcome = await created.process.attach(
+      {
+        program: { package: 'sh', version: '1.0.0' },
+        location: 'sh',
+        args: ['-c', 'printf out; printf err >&2; exit 3'],
+        cwd: '',
+        env: {},
+      },
+      { stdin: { kind: 'shared' }, stdout: { kind: 'given', collector: stdout }, stderr: { kind: 'given', collector: stderr } },
+    )
+    replayed = { outcome, stdout: stdout.state(), stderr: stderr.state() }
+  })
+
+  it("the memory adapter replays a generated attached run's stdout and stderr into the given collectors and returns its ending", () => {
+    expect(replayed).toStrictEqual({
+      outcome: { kind: 'exited', exitCode: 3 },
+      stdout: { written: ['b3V0'] },
+      stderr: { written: ['ZXJy'] },
     })
   })
 })

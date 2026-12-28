@@ -336,6 +336,149 @@
         "stderr": "",
         "changes": []
       }
+    },
+    {
+      "name": "attached-streaming",
+      "events": [
+        {
+          "stream": "stdout",
+          "text": "first"
+        },
+        {
+          "stream": "stdin",
+          "text": "go\n"
+        },
+        {
+          "stream": "stdout",
+          "text": "got go"
+        }
+      ],
+      "attached": {
+        "kind": "exited",
+        "exitCode": 0
+      }
+    },
+    {
+      "name": "attached-signals",
+      "runs": [
+        {
+          "sent": "SIGINT",
+          "attached": {
+            "kind": "signalled",
+            "signal": "SIGINT"
+          },
+          "caller": {
+            "exitCode": 0,
+            "signal": null
+          }
+        },
+        {
+          "sent": "SIGTERM",
+          "attached": {
+            "kind": "signalled",
+            "signal": "SIGTERM"
+          },
+          "caller": {
+            "exitCode": 0,
+            "signal": null
+          }
+        },
+        {
+          "sent": "SIGHUP",
+          "attached": {
+            "kind": "signalled",
+            "signal": "SIGHUP"
+          },
+          "caller": {
+            "exitCode": 0,
+            "signal": null
+          }
+        },
+        {
+          "sent": "SIGQUIT",
+          "attached": {
+            "kind": "signalled",
+            "signal": "SIGQUIT"
+          },
+          "caller": {
+            "exitCode": 0,
+            "signal": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "attached-exit-code",
+      "attached": {
+        "kind": "exited",
+        "exitCode": 3
+      }
+    },
+    {
+      "name": "attached-not-started",
+      "attached": {
+        "kind": "not-started",
+        "reason": "not-found",
+        "message": "the program <root>/missing did not start: ENOENT"
+      }
+    },
+    {
+      "name": "attached-end-of-the-caller",
+      "runs": [
+        {
+          "attached": {
+            "kind": "exited",
+            "exitCode": 3
+          },
+          "caller": {
+            "exitCode": 3,
+            "signal": null
+          },
+          "stdoutLength": 1000000,
+          "stderr": "written before the end\n"
+        },
+        {
+          "attached": {
+            "kind": "signalled",
+            "signal": "SIGTERM"
+          },
+          "caller": {
+            "exitCode": null,
+            "signal": "SIGTERM"
+          },
+          "stdoutLength": 1000000,
+          "stderr": "written before the end\n"
+        },
+        {
+          "attached": {
+            "kind": "signalled",
+            "signal": "SIGPIPE"
+          },
+          "caller": {
+            "exitCode": null,
+            "signal": "SIGPIPE"
+          },
+          "stdoutLength": 1000000,
+          "stderr": "written before the end\n"
+        }
+      ]
+    },
+    {
+      "name": "attached-shared-streams",
+      "attached": {
+        "kind": "exited",
+        "exitCode": 0
+      },
+      "stdout": "out: from the caller",
+      "stderr": "err: from the caller",
+      "caller": {
+        "exitCode": 0,
+        "signal": null
+      }
     }
-  ]
+  ],
+  "attachRecorder": {
+    "kind": "entries",
+    "state": "{\"entries\":[{\"invocation\":{\"program\":{\"package\":\"sh\",\"version\":\"1.0.0\"},\"args\":[\"-c\",\"printf out; printf err >&2; exit 3\"],\"cwd\":\"\",\"env\":{}},\"attached\":{\"kind\":\"exited\",\"exitCode\":3,\"stdout\":\"b3V0\",\"stderr\":\"ZXJy\"}}]}"
+  }
 }

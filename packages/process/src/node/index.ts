@@ -14,6 +14,8 @@ import { checkLocation } from '../domain/location'
 import { fromThrowing, type Result } from '../domain/result'
 import { packageFileOf, selectTarget } from '../domain/target'
 import type {
+  AttachedInvocation,
+  AttachProcess,
   Ending,
   Invocation,
   LocationRefusal,
@@ -23,17 +25,11 @@ import type {
   NotStartedReason,
   Process,
 } from '../types'
+import { attachProgram, type Program } from './attach'
 import { codeOf, codeTextOf, walkRoot } from './walk'
 
+export { endOwnProcessAs } from './end-own-process'
 export { createNodeOwnProcess } from './own-process'
-
-interface Program {
-  readonly kind: 'program'
-  readonly command: string
-  readonly args: readonly string[]
-  readonly env: Readonly<Record<string, string>>
-  readonly cwd: string
-}
 
 type DeclaredLocation = NativeTargetsLocation | ModuleEntryLocation
 
@@ -81,7 +77,12 @@ const unresolvedOf = (subject: string, specifier: string, code: string): NotStar
   return notStarted('not-found', `${subject} did not start: the package ${name} is not installed, or has no file ${file.join('/')}`)
 }
 
-const declaredProgramOf = (root: string, host: HostFacts, location: DeclaredLocation, invocation: Invocation): Program | NotStarted => {
+const declaredProgramOf = (
+  root: string,
+  host: HostFacts,
+  location: DeclaredLocation,
+  invocation: AttachedInvocation,
+): Program | NotStarted => {
   const checked = checkLocation(location)
   if (!checked.ok) return notStarted('other', refusalOf(checked.error))
   const declared = declaredOf(host, location)
@@ -108,7 +109,7 @@ const declaredProgramOf = (root: string, host: HostFacts, location: DeclaredLoca
 const notPlaced = (caught: unknown): NotStarted =>
   notStarted('other', `the program could not be placed inside the root: ${codeTextOf(codeOf(caught))}`)
 
-const programOf = (root: string, host: HostFacts, invocation: Invocation): Program | NotStarted => {
+const programOf = (root: string, host: HostFacts, invocation: AttachedInvocation): Program | NotStarted => {
   const { location, args, env } = invocation
   if (typeof location !== 'string') return declaredProgramOf(root, host, location, invocation)
   const placed = fromThrowing((): Program | NotStarted => {
@@ -234,5 +235,14 @@ export const createUncapturedNodeProcess = (data: { readonly root: string; reado
     if (ran.kind === 'not-started') return ran
     const { ending, stdout, stderr } = ran
     return { ...ending, stdout, stderr, changes: [] }
+  },
+})
+
+export const createNodeAttachProcess = (data: { readonly root: string; readonly host: HostFacts }): AttachProcess => ({
+  attach: async (invocation, stdio) => {
+    const program = programOf(data.root, data.host, invocation)
+    if (program.kind === 'not-started') return program
+    const ended = await attachProgram(program, stdio)
+    return ended.kind === 'start-failed' ? didNotStart(program.command, ended.code) : ended
   },
 })

@@ -4,7 +4,20 @@ export { libcOf } from './libc'
 export { type Launch, launchRefusal, type NamespaceVerdict } from './namespace'
 export { applyBackPlan, type ApplyStep, changesFromUpper, type OverlayChange, type UpperEntry } from './overlay'
 export type {
+  AttachedEnding,
+  AttachedEntryJson,
+  AttachedInput,
+  AttachedInvocation,
+  AttachedInvocationJson,
+  AttachedOutput,
+  AttachedRunJson,
+  AttachedStdio,
+  AttachFailed,
+  AttachOutcome,
+  AttachProcess,
+  CollectorAnswer,
   ContainerNotRemoved,
+  EndFailed,
   Ending,
   Execution,
   ExecutionContentRefusal,
@@ -25,6 +38,7 @@ export type {
   NativeTargetsLocation,
   NotStarted,
   NotStartedReason,
+  OutputCollector,
   OverlayChangeJson,
   OwnProcess,
   OwnProcessState,
@@ -37,5 +51,6 @@ export type {
   RecordedExecution,
   RepeatedInputPath,
   Streams,
+  UnknownAttachedInvocation,
   UnknownInvocation,
 } from './types'

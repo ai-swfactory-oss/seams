@@ -35,10 +35,20 @@ export interface Invocation {
   readonly timeLimitMs: number
 }
 
+export interface AttachedInvocation {
+  readonly program: ProgramIdentity
+  readonly location: Location
+  readonly args: readonly string[]
+  readonly cwd: string
+  readonly env: Readonly<Record<string, string>>
+}
+
 export type Ending =
   | { readonly kind: 'exited'; readonly exitCode: number }
   | { readonly kind: 'timed-out' }
   | { readonly kind: 'signalled'; readonly signal: string }
+
+export type AttachedEnding = Exclude<Ending, { readonly kind: 'timed-out' }>
 
 export interface Streams {
   readonly stdout: Uint8Array
@@ -84,6 +94,46 @@ export interface Process {
   readonly execute: (invocation: Invocation) => Promise<Execution>
 }
 
+export type CollectorAnswer =
+  | { readonly kind: 'written' }
+  | { readonly kind: 'closed' }
+  | { readonly kind: 'failed'; readonly reason: string }
+
+export interface OutputCollector {
+  readonly write: (chunk: Uint8Array) => Promise<CollectorAnswer>
+}
+
+export type AttachedInput = { readonly kind: 'shared' } | { readonly kind: 'given'; readonly stream: AsyncIterable<Uint8Array> }
+
+export type AttachedOutput = { readonly kind: 'shared' } | { readonly kind: 'given'; readonly collector: OutputCollector }
+
+export interface AttachedStdio {
+  readonly stdin: AttachedInput
+  readonly stdout: AttachedOutput
+  readonly stderr: AttachedOutput
+}
+
+export interface AttachFailed {
+  readonly kind: 'attach-failed'
+  readonly message: string
+}
+
+export interface UnknownAttachedInvocation {
+  readonly kind: 'unknown-attached-invocation'
+  readonly invocation: AttachedInvocationJson
+}
+
+export type AttachOutcome = AttachedEnding | NotStarted | AttachFailed | UnknownAttachedInvocation
+
+export interface AttachProcess {
+  readonly attach: (invocation: AttachedInvocation, stdio: AttachedStdio) => Promise<AttachOutcome>
+}
+
+export interface EndFailed {
+  readonly kind: 'end-failed'
+  readonly message: string
+}
+
 export type ExitCode = number & { readonly __brand: 'ExitCode' }
 
 export interface InvalidExitCode {
@@ -107,6 +157,13 @@ export interface InvocationJson {
   readonly input: TreeJson
   readonly stdin: string
   readonly timeLimitMs: number
+}
+
+export interface AttachedInvocationJson {
+  readonly program: ProgramIdentity
+  readonly args: readonly string[]
+  readonly cwd: string
+  readonly env: Readonly<Record<string, string>>
 }
 
 export interface InvalidStdin {
@@ -159,6 +216,13 @@ export interface ProcessEntryJson {
   readonly execution: ExecutionJson
 }
 
+export type AttachedRunJson = (AttachedEnding & { readonly stdout: string; readonly stderr: string }) | NotStarted
+
+export interface AttachedEntryJson {
+  readonly invocation: AttachedInvocationJson
+  readonly attached: AttachedRunJson
+}
+
 export interface ProcessState {
-  readonly entries: readonly ProcessEntryJson[]
+  readonly entries: readonly (ProcessEntryJson | AttachedEntryJson)[]
 }

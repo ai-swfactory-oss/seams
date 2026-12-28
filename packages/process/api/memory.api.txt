@@ -1,9 +1,13 @@
 CreatedMemoryProcess: type CreatedMemoryProcess = { readonly kind: 'process'; readonly process: MemoryProcess; } | MemoryProcessRefusal;
+DuplicateAttachedInvocation: interface DuplicateAttachedInvocation { readonly kind: 'duplicate-attached-invocation'; readonly invocation: AttachedInvocationJson; }
 DuplicateInvocation: interface DuplicateInvocation { readonly kind: 'duplicate-invocation'; readonly invocation: InvocationJson; }
 InvalidState: interface InvalidState { readonly kind: 'invalid-state'; readonly at: string; }
+MemoryCollector: interface MemoryCollector extends OutputCollector { readonly state: () => MemoryCollectorState; }
+MemoryCollectorState: interface MemoryCollectorState { readonly written: readonly string[]; }
 MemoryOwnProcess: interface MemoryOwnProcess extends OwnProcess { readonly state: () => OwnProcessState; }
-MemoryProcess: interface MemoryProcess extends Process { readonly state: () => ProcessState; }
-MemoryProcessError: type MemoryProcessError = UnknownInvocation | DuplicateInvocation | PathProgramIdentity | RepeatedInputPath | InvalidState;
-MemoryProcessRefusal: type MemoryProcessRefusal = Exclude<MemoryProcessError, UnknownInvocation>;
+MemoryProcess: interface MemoryProcess extends Process, AttachProcess { readonly state: () => ProcessState; }
+MemoryProcessError: type MemoryProcessError = UnknownInvocation | UnknownAttachedInvocation | DuplicateInvocation | DuplicateAttachedInvocation | PathProgramIdentity | RepeatedInputPath | InvalidState;
+MemoryProcessRefusal: type MemoryProcessRefusal = Exclude<MemoryProcessError, UnknownInvocation | UnknownAttachedInvocation>;
+createMemoryCollector: const createMemoryCollector: (state: MemoryCollectorState) => MemoryCollector
 createMemoryOwnProcess: const createMemoryOwnProcess: (state: OwnProcessState) => MemoryOwnProcess
 createMemoryProcess: const createMemoryProcess: (state: ProcessState) => CreatedMemoryProcess

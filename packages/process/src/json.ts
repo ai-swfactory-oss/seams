@@ -5,6 +5,11 @@ import { all, type Err, err, map, mapErr, ok, type Result } from '@ai-swfactory-
 
 import type { OverlayChange } from './overlay'
 import type {
+  AttachedEnding,
+  AttachedEntryJson,
+  AttachedInvocation,
+  AttachedInvocationJson,
+  AttachedRunJson,
   Ending,
   ExecutionContentRefusal,
   ExecutionJson,
@@ -13,6 +18,7 @@ import type {
   Invocation,
   InvocationJson,
   MissingField,
+  NotStarted,
   NotStartedReason,
   OverlayChangeJson,
   PathProgramIdentity,
@@ -21,6 +27,7 @@ import type {
   ProcessStateError,
   ProgramIdentity,
   RecordedExecution,
+  Streams,
 } from './types'
 
 export const invocationToJson = (invocation: Invocation): InvocationJson => ({
@@ -31,6 +38,13 @@ export const invocationToJson = (invocation: Invocation): InvocationJson => ({
   input: treeToJson(invocation.input),
   stdin: encodeBase64(invocation.stdin),
   timeLimitMs: invocation.timeLimitMs,
+})
+
+export const attachedInvocationToJson = (invocation: AttachedInvocation): AttachedInvocationJson => ({
+  program: invocation.program,
+  args: invocation.args,
+  cwd: invocation.cwd,
+  env: invocation.env,
 })
 
 export const executionToJson = (execution: RecordedExecution): ExecutionJson => {
@@ -72,6 +86,18 @@ export const executionFromJson = (json: ExecutionJson): Result<RecordedExecution
   const changes = overlayChangesFromJson(json.changes)
   if (!changes.ok) return changes
   return ok({ ...json, stdout: stdout.value, stderr: stderr.value, changes: changes.value })
+}
+
+export type AttachedRun = { readonly kind: 'ran'; readonly ending: AttachedEnding; readonly output: Streams } | NotStarted
+
+export const attachedRunFromJson = (json: AttachedRunJson): Result<AttachedRun, InvalidOutput> => {
+  if (json.kind === 'not-started') return ok(json)
+  const { stdout: stdoutText, stderr: stderrText, ...ending } = json
+  const stdout = outputFromJson(stdoutText, 'stdout')
+  if (!stdout.ok) return stdout
+  const stderr = outputFromJson(stderrText, 'stderr')
+  if (!stderr.ok) return stderr
+  return ok({ kind: 'ran', ending, output: { stdout: stdout.value, stderr: stderr.value } })
 }
 
 export type RepeatedPath = { readonly kind: 'repeated'; readonly path: string } | { readonly kind: 'none' }
@@ -148,7 +174,7 @@ const stdinOf = (value: unknown, at: string): Result<string, InvalidProcessState
 const timeLimitOf = (value: unknown, at: string): Result<number, InvalidProcessState> =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? ok(value) : invalid(at)
 
-const invocationJsonOf = (value: unknown, at: string, entry: number): Result<InvocationJson, ProcessStateError> => {
+const attachedInvocationJsonOf = (value: unknown, at: string): Result<AttachedInvocationJson, ProcessStateError> => {
   if (typeof value !== 'object' || value === null) return invalid(at)
   const program = programOf('program' in value ? value.program : null, `${at}.program`)
   if (!program.ok) return program
@@ -158,6 +184,13 @@ const invocationJsonOf = (value: unknown, at: string, entry: number): Result<Inv
   if (!cwd.ok) return cwd
   const env = envOf('env' in value ? value.env : null, `${at}.env`)
   if (!env.ok) return env
+  return ok({ program: program.value, args: args.value, cwd: cwd.value, env: env.value })
+}
+
+const invocationJsonOf = (value: unknown, at: string, entry: number): Result<InvocationJson, ProcessStateError> => {
+  if (typeof value !== 'object' || value === null) return invalid(at)
+  const attached = attachedInvocationJsonOf(value, at)
+  if (!attached.ok) return attached
   const input = inputOf('input' in value ? value.input : null, `${at}.input`)
   if (!input.ok) return input
   if (!('stdin' in value)) return missing(entry, 'stdin')
@@ -166,15 +199,7 @@ const invocationJsonOf = (value: unknown, at: string, entry: number): Result<Inv
   if (!stdin.ok) return stdin
   const timeLimitMs = timeLimitOf(value.timeLimitMs, `${at}.timeLimitMs`)
   if (!timeLimitMs.ok) return timeLimitMs
-  return ok({
-    program: program.value,
-    args: args.value,
-    cwd: cwd.value,
-    env: env.value,
-    input: input.value,
-    stdin: stdin.value,
-    timeLimitMs: timeLimitMs.value,
-  })
+  return ok({ ...attached.value, input: input.value, stdin: stdin.value, timeLimitMs: timeLimitMs.value })
 }
 
 const NOT_STARTED_REASONS: readonly NotStartedReason[] = ['not-found', 'permission-denied', 'unsupported-host', 'other']
@@ -236,15 +261,17 @@ const changesOf = (value: unknown, at: string): Result<OverlayChangeJson[], Inva
   )
 }
 
+const notStartedOf = (value: object, at: string): Result<NotStarted, InvalidProcessState> => {
+  const reason = reasonOf('reason' in value ? value.reason : null, `${at}.reason`)
+  if (!reason.ok) return reason
+  const message = textOf('message' in value ? value.message : null, `${at}.message`)
+  if (!message.ok) return message
+  return ok({ kind: 'not-started', reason: reason.value, message: message.value })
+}
+
 const executionJsonOf = (value: unknown, at: string): Result<ExecutionJson, InvalidProcessState> => {
   if (typeof value !== 'object' || value === null || !('kind' in value)) return invalid(at)
-  if (value.kind === 'not-started') {
-    const reason = reasonOf('reason' in value ? value.reason : null, `${at}.reason`)
-    if (!reason.ok) return reason
-    const message = textOf('message' in value ? value.message : null, `${at}.message`)
-    if (!message.ok) return message
-    return ok({ kind: 'not-started', reason: reason.value, message: message.value })
-  }
+  if (value.kind === 'not-started') return notStartedOf(value, at)
   if (value.kind === 'unread-changes') {
     const ending = endingOf('ending' in value ? value.ending : null, `${at}.ending`)
     if (!ending.ok) return ending
@@ -266,8 +293,34 @@ const executionJsonOf = (value: unknown, at: string): Result<ExecutionJson, Inva
   return map((ending: Ending): ExecutionJson => ({ ...ending, ...output }))(endingOf(value, at))
 }
 
-const entryOf = (value: unknown, at: string, entry: number): Result<ProcessEntryJson, ProcessStateError> => {
-  if (typeof value !== 'object' || value === null || !('invocation' in value) || !('execution' in value)) return invalid(at)
+const attachedRunJsonOf = (value: unknown, at: string): Result<AttachedRunJson, InvalidProcessState> => {
+  if (typeof value !== 'object' || value === null || !('kind' in value)) return invalid(at)
+  if (value.kind === 'not-started') return notStartedOf(value, at)
+  const stdout = outputOf('stdout' in value ? value.stdout : null, `${at}.stdout`)
+  if (!stdout.ok) return stdout
+  const stderr = outputOf('stderr' in value ? value.stderr : null, `${at}.stderr`)
+  if (!stderr.ok) return stderr
+  const parsed = endingOf(value, at)
+  if (!parsed.ok) return parsed
+  const { value: ending } = parsed
+  if (ending.kind === 'timed-out') return invalid(at)
+  return ok({ ...ending, stdout: stdout.value, stderr: stderr.value })
+}
+
+const attachedEntryOf = (rawInvocation: unknown, rawRun: unknown, at: string): Result<AttachedEntryJson, ProcessStateError> => {
+  const invocation = attachedInvocationJsonOf(rawInvocation, `${at}.invocation`)
+  if (!invocation.ok) return invocation
+  return map((attached: AttachedRunJson): AttachedEntryJson => ({ invocation: invocation.value, attached }))(
+    attachedRunJsonOf(rawRun, `${at}.attached`),
+  )
+}
+
+type EntryJson = ProcessState['entries'][number]
+
+const entryOf = (value: unknown, at: string, entry: number): Result<EntryJson, ProcessStateError> => {
+  if (typeof value !== 'object' || value === null || !('invocation' in value)) return invalid(at)
+  if ('attached' in value) return 'execution' in value ? invalid(at) : attachedEntryOf(value.invocation, value.attached, at)
+  if (!('execution' in value)) return invalid(at)
   const invocation = invocationJsonOf(value.invocation, `${at}.invocation`, entry)
   if (!invocation.ok) return invocation
   return map((execution: ExecutionJson): ProcessEntryJson => ({ invocation: invocation.value, execution }))(
@@ -278,7 +331,7 @@ const entryOf = (value: unknown, at: string, entry: number): Result<ProcessEntry
 export const parseProcessState = (value: unknown): Result<ProcessState, ProcessStateError> => {
   if (typeof value !== 'object' || value === null) return invalid('')
   if (!('entries' in value) || !Array.isArray(value.entries)) return invalid('entries')
-  return map((entries: ProcessEntryJson[]): ProcessState => ({ entries }))(
+  return map((entries: EntryJson[]): ProcessState => ({ entries }))(
     all(value.entries.map((raw: unknown, index: number) => entryOf(raw, `entries[${index.toString(10)}]`, index))),
   )
 }

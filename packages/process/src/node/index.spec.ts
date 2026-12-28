@@ -144,3 +144,88 @@ describe('the node adapter that looks for no changes', () => {
     ])
   })
 })
+
+describe('the attached run of the node adapter', () => {
+  it("an attached sh -c run's first write reaches the stdout collector before it reads the stdin line that lets it exit", () => {
+    expect(generated.cases.filter(entry => entry.name === 'attached-streaming')).toStrictEqual([
+      {
+        name: 'attached-streaming',
+        events: [
+          { stream: 'stdout', text: 'first' },
+          { stream: 'stdin', text: 'go\n' },
+          { stream: 'stdout', text: 'got go' },
+        ],
+        attached: { kind: 'exited', exitCode: 0 },
+      },
+    ])
+  })
+
+  it('for each of SIGINT, SIGTERM, SIGHUP and SIGQUIT sent to the caller during an attached sh -c run, the run ends signalled with that signal and the caller outlives it', () => {
+    expect(generated.cases.filter(entry => entry.name === 'attached-signals')).toStrictEqual([
+      {
+        name: 'attached-signals',
+        runs: [
+          { sent: 'SIGINT', attached: { kind: 'signalled', signal: 'SIGINT' }, caller: { exitCode: 0, signal: null } },
+          { sent: 'SIGTERM', attached: { kind: 'signalled', signal: 'SIGTERM' }, caller: { exitCode: 0, signal: null } },
+          { sent: 'SIGHUP', attached: { kind: 'signalled', signal: 'SIGHUP' }, caller: { exitCode: 0, signal: null } },
+          { sent: 'SIGQUIT', attached: { kind: 'signalled', signal: 'SIGQUIT' }, caller: { exitCode: 0, signal: null } },
+        ],
+      },
+    ])
+  })
+
+  it("an attached run returns exited with the child's exit code", () => {
+    expect(generated.cases.filter(entry => entry.name === 'attached-exit-code')).toStrictEqual([
+      { name: 'attached-exit-code', attached: { kind: 'exited', exitCode: 3 } },
+    ])
+  })
+
+  it('an attached program that cannot be started gives a not-started outcome and attach does not throw', () => {
+    expect(generated.cases.filter(entry => entry.name === 'attached-not-started')).toStrictEqual([
+      {
+        name: 'attached-not-started',
+        attached: { kind: 'not-started', reason: 'not-found', message: 'the program <root>/missing did not start: ENOENT' },
+      },
+    ])
+  })
+
+  it("a caller that ends itself as an attached run's ending exits with the same code, or is ended by the same signal", () => {
+    expect(generated.cases.filter(entry => entry.name === 'attached-end-of-the-caller')).toStrictEqual([
+      {
+        name: 'attached-end-of-the-caller',
+        runs: [
+          {
+            attached: { kind: 'exited', exitCode: 3 },
+            caller: { exitCode: 3, signal: null },
+            stdoutLength: 1000000,
+            stderr: 'written before the end\n',
+          },
+          {
+            attached: { kind: 'signalled', signal: 'SIGTERM' },
+            caller: { exitCode: null, signal: 'SIGTERM' },
+            stdoutLength: 1000000,
+            stderr: 'written before the end\n',
+          },
+          {
+            attached: { kind: 'signalled', signal: 'SIGPIPE' },
+            caller: { exitCode: null, signal: 'SIGPIPE' },
+            stdoutLength: 1000000,
+            stderr: 'written before the end\n',
+          },
+        ],
+      },
+    ])
+  })
+
+  it("an attached run that shares its caller's streams reads the caller's stdin and writes to the caller's stdout and stderr", () => {
+    expect(generated.cases.filter(entry => entry.name === 'attached-shared-streams')).toStrictEqual([
+      {
+        name: 'attached-shared-streams',
+        attached: { kind: 'exited', exitCode: 0 },
+        stdout: 'out: from the caller',
+        stderr: 'err: from the caller',
+        caller: { exitCode: 0, signal: null },
+      },
+    ])
+  })
+})

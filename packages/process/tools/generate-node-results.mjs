@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import {
   accessSync,
   constants,
@@ -12,6 +13,7 @@ import {
   symlinkSync,
   utimesSync,
   writeFileSync,
+  writeSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
@@ -25,7 +27,7 @@ const OUTPUT = join(PACKAGE, 'tests', 'generated', 'node-results.json')
 
 if (process.platform !== 'linux') throw new Error(`the recording needs a Linux host, and this one is ${process.platform}`)
 if (process.getuid() === 0) throw new Error('the generator must not run as root: its mode-000 cases would still be readable')
-for (const path of ['/usr/bin/env', '/bin/cat', '/bin/sleep', '/bin/chmod', '/bin/mkdir', '/usr/bin/touch', '/usr/bin/uname']) {
+for (const path of ['/usr/bin/env', '/bin/sh', '/bin/cat', '/bin/sleep', '/bin/chmod', '/bin/mkdir', '/usr/bin/touch', '/usr/bin/uname']) {
   try {
     accessSync(path, constants.X_OK)
   } catch {
@@ -33,8 +35,10 @@ for (const path of ['/usr/bin/env', '/bin/cat', '/bin/sleep', '/bin/chmod', '/bi
   }
 }
 
-const { createNodeProcess, createUncapturedNodeProcess } = await import(join(PACKAGE, 'dist', 'node', 'index.js'))
-const { executionToJson } = await import(join(PACKAGE, 'dist', 'generate', 'index.js'))
+const { createNodeAttachProcess, createNodeProcess, createUncapturedNodeProcess, endOwnProcessAs } = await import(
+  join(PACKAGE, 'dist', 'node', 'index.js')
+)
+const { executionToJson, generateAttachedEntries } = await import(join(PACKAGE, 'dist', 'generate', 'index.js'))
 const { libcOf } = await import(join(PACKAGE, 'dist', 'index.js'))
 
 const HOST = { os: 'darwin', arch: 'arm64', libc: 'musl' }
@@ -318,33 +322,224 @@ const walk = (root, prefix) =>
     return [{ path, kind: 'file', text: readFileSync(full, 'utf8'), executable: (stats.mode & 0o100) !== 0 }]
   })
 
-const cases = []
-for (const { name, invocation, locate, setup, mirrored, settleMs, recordAfter, recordPaths, host, uncaptured } of CASES) {
-  const root = freshRoot()
-  const mirror = mirrored === true ? freshRoot() : root
-  try {
-    setup(root, mirror)
-    const data = { root, host: host === undefined ? HOST : host }
-    const files = createNodeFiles({ root: mirror })
-    const adapter = uncaptured === true ? createUncapturedNodeProcess(data) : createNodeProcess(data, { files })
-    const outcome = await adapter.execute(locate === undefined ? invocation : { ...invocation, location: locate(root) })
-    if (settleMs !== undefined) await new Promise(resolve => setTimeout(resolve, settleMs))
-    const execution = executionToJson(scrubbed(outcome, root))
-    if (recordAfter === true) cases.push({ name, execution, after: walk(root, '').sort(byPath) })
-    else if (recordPaths === true)
-      cases.push({
-        name,
-        execution,
-        paths: walk(root, '')
-          .sort(byPath)
-          .map(({ path }) => ({ path })),
+const ATTACHED_LIMIT_MS = 20000
+
+const WRITTEN_BEFORE_THE_END = 1000000
+
+const SHARED = { kind: 'shared' }
+
+const attachProcessIn = root => createNodeAttachProcess({ root, host: THIS_HOST })
+
+const shell = text => ({ program: { package: 'sh', version: '1.0.0' }, location: 'sh', args: ['-c', text], cwd: '', env: {} })
+
+const given = write => ({
+  kind: 'given',
+  collector: {
+    write: async chunk => {
+      write(new TextDecoder().decode(chunk))
+      return { kind: 'written' }
+    },
+  },
+})
+
+const report = value => writeSync(3, `${JSON.stringify(value)}\n`)
+
+const CALLERS = {
+  signalled: async root => {
+    const stdout = given(text => report({ ready: text }))
+    const attached = await attachProcessIn(root).attach(shell("printf 'ready'; exec /bin/sleep 30"), {
+      stdin: SHARED,
+      stdout,
+      stderr: SHARED,
+    })
+    report(attached)
+  },
+  ending: async (root, text) => {
+    const attached = await attachProcessIn(root).attach(shell(text), { stdin: SHARED, stdout: SHARED, stderr: SHARED })
+    process.stdout.write('x'.repeat(WRITTEN_BEFORE_THE_END))
+    process.stderr.write('written before the end\n')
+    report(attached)
+    report(await endOwnProcessAs(attached))
+  },
+  sharing: async root => {
+    const text = 'read -r line; printf "out: $line"; printf "err: $line" >&2'
+    report(await attachProcessIn(root).attach(shell(text), { stdin: SHARED, stdout: SHARED, stderr: SHARED }))
+  },
+}
+
+const runCaller = ({ mode, root, detail, input, signalWhenReady }) =>
+  new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), mode, root, detail], {
+      stdio: ['pipe', 'pipe', 'pipe', 'pipe'],
+      timeout: ATTACHED_LIMIT_MS,
+      killSignal: 'SIGKILL',
+    })
+    const texts = ['', '', '', '']
+    let signalled = false
+    for (const index of [1, 2, 3]) {
+      child.stdio[index].setEncoding('utf8')
+      child.stdio[index].on('data', text => {
+        texts[index] += text
+        if (index !== 3 || signalWhenReady === undefined || signalled) return
+        signalled = true
+        child.kill(signalWhenReady)
       })
-    else cases.push({ name, execution })
+    }
+    child.on('error', reject)
+    child.on('close', (exitCode, signal) => {
+      const [, stdout, stderr, reported] = texts
+      if (signal === 'SIGKILL') {
+        reject(new Error(`the caller ${mode} did not end in time: ${reported}${stderr}`))
+        return
+      }
+      const reports = reported
+        .split('\n')
+        .filter(line => line !== '')
+        .map(line => JSON.parse(line))
+      resolve({ stdout, stderr, reports, caller: { exitCode, signal } })
+    })
+    child.stdin.end(input)
+  })
+
+const inTime = async (name, run) => {
+  let timer
+  const limit = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`the case ${name} did not end in time`)), ATTACHED_LIMIT_MS)
+  })
+  try {
+    return await Promise.race([run, limit])
   } finally {
-    rmSync(root, { recursive: true, force: true })
-    if (mirror !== root) rmSync(mirror, { recursive: true, force: true })
+    clearTimeout(timer)
   }
 }
 
-mkdirSync(dirname(OUTPUT), { recursive: true })
-writeFileSync(OUTPUT, JSON.stringify({ cases }, null, 2) + '\n')
+const streamingCase = async root => {
+  const events = []
+  let sawFirstWrite
+  const firstWrite = new Promise(resolve => {
+    sawFirstWrite = resolve
+  })
+  const collected = stream =>
+    given(text => {
+      events.push({ stream, text })
+      sawFirstWrite()
+    })
+  const lineThenOpen = async function* () {
+    await firstWrite
+    events.push({ stream: 'stdin', text: 'go\n' })
+    yield new TextEncoder().encode('go\n')
+    await new Promise(() => {})
+  }
+  const attached = await attachProcessIn(root).attach(shell('printf \'first\'; read -r line; printf "got $line"'), {
+    stdin: { kind: 'given', stream: lineThenOpen() },
+    stdout: collected('stdout'),
+    stderr: collected('stderr'),
+  })
+  return { events, attached }
+}
+
+const ENDINGS = ['exit 3', 'kill -TERM $$', 'kill -PIPE $$']
+
+const ATTACHED_CASES = [
+  { name: 'attached-streaming', record: streamingCase },
+  {
+    name: 'attached-signals',
+    record: async root => {
+      const runs = []
+      for (const sent of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT']) {
+        const { reports, caller } = await runCaller({ mode: 'signalled', root, detail: '', input: '', signalWhenReady: sent })
+        runs.push({ sent, attached: reports.at(-1), caller })
+      }
+      return { runs }
+    },
+  },
+  {
+    name: 'attached-exit-code',
+    record: async root => ({
+      attached: await attachProcessIn(root).attach(shell('exit 3'), { stdin: SHARED, stdout: SHARED, stderr: SHARED }),
+    }),
+  },
+  {
+    name: 'attached-not-started',
+    record: async root => {
+      const stdio = { stdin: SHARED, stdout: SHARED, stderr: SHARED }
+      const outcome = await attachProcessIn(root).attach({ ...shell('exit 3'), location: 'missing' }, stdio)
+      return { attached: { ...outcome, message: scrubText(outcome.message, root) } }
+    },
+  },
+  {
+    name: 'attached-end-of-the-caller',
+    record: async root => {
+      const runs = []
+      for (const detail of ENDINGS) {
+        const { stdout, stderr, reports, caller } = await runCaller({ mode: 'ending', root, detail, input: '' })
+        if (reports.length !== 1) throw new Error(`the caller did not end itself: ${JSON.stringify(reports)}`)
+        runs.push({ attached: reports[0], caller, stdoutLength: stdout.length, stderr })
+      }
+      return { runs }
+    },
+  },
+  {
+    name: 'attached-shared-streams',
+    record: async root => {
+      const { stdout, stderr, reports, caller } = await runCaller({ mode: 'sharing', root, detail: '', input: 'from the caller\n' })
+      return { attached: reports.at(-1), stdout, stderr, caller }
+    },
+  },
+]
+
+const inShellRoot = async (name, record) => {
+  const root = freshRoot()
+  try {
+    symlinkSync('/bin/sh', join(root, 'sh'))
+    return await inTime(name, record(root))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
+const recordAttachRecorder = async root => {
+  const { location, ...invocation } = shell('printf out; printf err >&2; exit 3')
+  const generated = await generateAttachedEntries({ runs: [{ invocation, location }] }, { process: attachProcessIn(root) })
+  if (generated.kind !== 'entries') throw new Error(`the attach recorder refused the run: ${JSON.stringify(generated)}`)
+  return { kind: generated.kind, state: JSON.stringify(generated.state) }
+}
+
+const recordAll = async () => {
+  const cases = []
+  for (const { name, invocation, locate, setup, mirrored, settleMs, recordAfter, recordPaths, host, uncaptured } of CASES) {
+    const root = freshRoot()
+    const mirror = mirrored === true ? freshRoot() : root
+    try {
+      setup(root, mirror)
+      const data = { root, host: host === undefined ? HOST : host }
+      const files = createNodeFiles({ root: mirror })
+      const adapter = uncaptured === true ? createUncapturedNodeProcess(data) : createNodeProcess(data, { files })
+      const outcome = await adapter.execute(locate === undefined ? invocation : { ...invocation, location: locate(root) })
+      if (settleMs !== undefined) await new Promise(resolve => setTimeout(resolve, settleMs))
+      const execution = executionToJson(scrubbed(outcome, root))
+      if (recordAfter === true) cases.push({ name, execution, after: walk(root, '').sort(byPath) })
+      else if (recordPaths === true)
+        cases.push({
+          name,
+          execution,
+          paths: walk(root, '')
+            .sort(byPath)
+            .map(({ path }) => ({ path })),
+        })
+      else cases.push({ name, execution })
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+      if (mirror !== root) rmSync(mirror, { recursive: true, force: true })
+    }
+  }
+  for (const { name, record } of ATTACHED_CASES) cases.push({ name, ...(await inShellRoot(name, record)) })
+  const attachRecorder = await inShellRoot('attach-recorder', recordAttachRecorder)
+
+  mkdirSync(dirname(OUTPUT), { recursive: true })
+  writeFileSync(OUTPUT, JSON.stringify({ cases, attachRecorder }, null, 2) + '\n')
+}
+
+const [, , asked, askedRoot, askedDetail] = process.argv
+if (asked === undefined) await recordAll()
+else await CALLERS[asked](askedRoot, askedDetail)
