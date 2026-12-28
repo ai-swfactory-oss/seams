@@ -3,6 +3,7 @@ import { err, fromThrowing, ok, type Result } from '@ai-swfactory-oss/fp'
 
 import { changesFromUpper, type OverlayChange, type UpperEntry } from '../overlay'
 import type {
+  ContainerNotRemoved,
   Ending,
   Execution,
   ExecutionRefusal,
@@ -14,6 +15,7 @@ import type {
   ProgramIdentity,
 } from '../types'
 import { endingAfterLimit, type ObservedState } from './ending'
+import { afterRemoval } from './removal'
 
 export interface ContainerEngine {
   readonly program: ProgramIdentity
@@ -38,14 +40,13 @@ const NO_INPUT: Tree = { entries: [] }
 
 const decoder = new TextDecoder()
 
-type Ran = { readonly kind: 'ran'; readonly stdout: string; readonly bytes: Uint8Array } | NotStarted | ExecutionRefusal
+type StepFailure = NotStarted | ExecutionRefusal | ContainerNotRemoved
 
-type Started =
-  | { readonly kind: 'started'; readonly ending: Ending; readonly stdout: Uint8Array; readonly stderr: Uint8Array }
-  | NotStarted
-  | ExecutionRefusal
+type Ran = { readonly kind: 'ran'; readonly stdout: string; readonly bytes: Uint8Array } | StepFailure
 
-type HostCheck = { readonly kind: 'linux' } | NotStarted | ExecutionRefusal
+type Started = { readonly kind: 'started'; readonly ending: Ending; readonly stdout: Uint8Array; readonly stderr: Uint8Array } | StepFailure
+
+type HostCheck = { readonly kind: 'linux' } | StepFailure
 
 interface ContainerState {
   readonly running: boolean
@@ -105,6 +106,8 @@ const endingFields = (execution: Execution): Started => {
     case 'unknown-invocation':
       return execution
     case 'repeated-input-path':
+      return execution
+    case 'container-not-removed':
       return execution
     case 'unread-changes':
       return failureOf(execution, 'start')
@@ -225,7 +228,7 @@ const engineFailure = (stderr: Uint8Array, step: string): NotStarted => {
   return notStarted('other', `the container engine's ${step} did not succeed${detail === '' ? '' : `: ${detail}`}`)
 }
 
-const failureOf = (execution: Execution, step: string): NotStarted | ExecutionRefusal => {
+const failureOf = (execution: Execution, step: string): StepFailure => {
   switch (execution.kind) {
     case 'not-started':
       return execution
@@ -233,6 +236,8 @@ const failureOf = (execution: Execution, step: string): NotStarted | ExecutionRe
       return execution
     case 'repeated-input-path':
       return execution
+    case 'container-not-removed':
+      return execution
     case 'unread-changes':
       return engineFailure(execution.stderr, step)
     case 'exited':
@@ -241,25 +246,6 @@ const failureOf = (execution: Execution, step: string): NotStarted | ExecutionRe
       return engineFailure(execution.stderr, step)
     case 'signalled':
       return engineFailure(execution.stderr, step)
-  }
-}
-
-const afterRemoval = (removed: Execution, outcome: Execution): Execution => {
-  switch (removed.kind) {
-    case 'unknown-invocation':
-      return removed
-    case 'repeated-input-path':
-      return removed
-    case 'not-started':
-      return outcome
-    case 'unread-changes':
-      return outcome
-    case 'exited':
-      return outcome
-    case 'timed-out':
-      return outcome
-    case 'signalled':
-      return outcome
   }
 }
 
@@ -329,7 +315,7 @@ export const createContainerProcess = (
     )
     if (started.kind !== 'started') return started
     const inspected = await ran('inspect', ['inspect', '--format', '{{json .State}}', id], engineStep(new Uint8Array()))
-    if (inspected.kind === 'unknown-invocation' || inspected.kind === 'repeated-input-path') return inspected
+    if (inspected.kind !== 'ran' && inspected.kind !== 'not-started') return inspected
     const ending = endingAfterLimit(started.ending, observedOf(inspected.kind === 'ran' ? stateOf(inspected.stdout) : undefined))
     const diffed = await ran('diff', ['diff', id], engineStep(new Uint8Array()))
     if (diffed.kind !== 'ran') return diffed
@@ -369,8 +355,8 @@ export const createContainerProcess = (
       if (created.kind !== 'ran') return created
       const id = created.stdout.trim()
       const outcome = await runIn(id, invocation)
-      const removed = await engine(['rm', '-f', id], engineStep(new Uint8Array()))
-      return afterRemoval(removed, outcome)
+      const removal = await engine(['rm', '-f', id], engineStep(new Uint8Array()))
+      return afterRemoval(id, removal, outcome)
     },
   }
   return ok(container)

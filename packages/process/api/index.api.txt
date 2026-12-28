@@ -1,9 +1,10 @@
 ApplyStep: type ApplyStep = OverlayChange | { readonly kind: 'move-from-upper'; readonly path: string; };
 CaptureMode: type CaptureMode = 'in-place' | 'overlay';
+ContainerNotRemoved: interface ContainerNotRemoved { readonly kind: 'container-not-removed'; readonly container: string; readonly removal: Execution; readonly outcome: Execution; }
 EXIT_FAILURE: const EXIT_FAILURE: ExitCode
 EXIT_SUCCESS: const EXIT_SUCCESS: ExitCode
 Ending: type Ending = { readonly exitCode: number; readonly kind: 'exited'; } | { readonly kind: 'timed-out'; } | { readonly kind: 'signalled'; readonly signal: string; };
-Execution: type Execution = RecordedExecution | ExecutionRefusal;
+Execution: type Execution = RecordedExecution | ExecutionRefusal | ContainerNotRemoved;
 ExecutionContentRefusal: type ExecutionContentRefusal = InvalidOutput | InvalidContent;
 ExecutionJson: type ExecutionJson = (Ending & { readonly changes: readonly OverlayChangeJson[]; readonly stderr: string; readonly stdout: string; }) | { readonly ending: Ending; readonly failure: FailedChange; readonly kind: 'unread-changes'; readonly stderr: string; readonly stdout: string; } | NotStarted;
 ExecutionRefusal: type ExecutionRefusal = UnknownInvocation | RepeatedInputPath;

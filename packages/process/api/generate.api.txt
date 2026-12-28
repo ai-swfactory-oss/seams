@@ -1,7 +1,7 @@
 GeneratedProcessEntries: type GeneratedProcessEntries = { readonly kind: 'entries'; readonly state: ProcessState; } | RefusedRun;
 ProcessGeneration: interface ProcessGeneration { readonly runs: readonly ProcessRun[]; }
 ProcessRun: interface ProcessRun { readonly invocation: InvocationJson; readonly location: Location; }
-RefusedRun: type RefusedRun = (InvocationRefusal | ExecutionRefusal) & { readonly run: number; };
+RefusedRun: type RefusedRun = (InvocationRefusal | ExecutionRefusal | ContainerNotRemoved) & { readonly run: number; };
 checkLocation: const checkLocation: (value: unknown) => Result<Location, LocationRefusal>
 executionFromJson: const executionFromJson: (json: ExecutionJson) => Result<RecordedExecution, ExecutionContentRefusal>
 executionToJson: const executionToJson: (execution: RecordedExecution) => ExecutionJson

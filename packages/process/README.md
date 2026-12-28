@@ -19,9 +19,11 @@ Each run goes through the engine in this order:
 4. `start -a` runs it attached, with the invocation's stdin and time limit.
 5. `inspect` reads the container's state. When the time limit fired after the process had already exited, the run ends `exited` with its exit code.
 6. `diff` lists the entries of the container's upper layer, and `cp` copies `root` out as a tar, read with the caller's `unpackTar`.
-7. `rm -f` removes the container. It always runs once the container exists, also after a failure or a timeout.
+7. `rm -f` removes the container. It always runs once the container exists, also after a failure or a timeout. When it does not exit 0, the execution is `container-not-removed`: `container` is the container's id, `removal` is the result of the `rm -f` call, and `outcome` is the whole result the run would have had otherwise.
 
 Changes always come from an overlay, because the container's own filesystem is one. A path the run deleted, or the input copied in and then deleted, becomes a delete. A file whose bytes and executable bit are unchanged gives no change, and one whose executable bit alone changed is written again with its new bit.
+
+The generator does not record a run that ends `container-not-removed`. It returns that result with the number of the run.
 
 Real-engine runs are generated in ai-swfactory-oss/seams#69.
 

@@ -1,6 +1,7 @@
 import { invocationFromJson } from '../invocation-from-json'
 import { executionToJson } from '../json'
 import type {
+  ContainerNotRemoved,
   ExecutionRefusal,
   Invocation,
   InvocationJson,
@@ -24,7 +25,7 @@ export interface ProcessGeneration {
   readonly runs: readonly ProcessRun[]
 }
 
-export type RefusedRun = (InvocationRefusal | ExecutionRefusal) & { readonly run: number }
+export type RefusedRun = (InvocationRefusal | ExecutionRefusal | ContainerNotRemoved) & { readonly run: number }
 
 export type GeneratedProcessEntries = { readonly kind: 'entries'; readonly state: ProcessState } | RefusedRun
 
@@ -54,7 +55,9 @@ export const generateProcessEntries = async (
   const entries: ProcessEntryJson[] = []
   for (const [index, run] of checked.runs.entries()) {
     const execution = await ports.process.execute(run.invocation)
-    if (execution.kind === 'unknown-invocation' || execution.kind === 'repeated-input-path') return { ...execution, run: index + 1 }
+    if (execution.kind === 'unknown-invocation' || execution.kind === 'repeated-input-path' || execution.kind === 'container-not-removed') {
+      return { ...execution, run: index + 1 }
+    }
     entries.push({ invocation: run.json, execution: executionToJson(execution) })
   }
   return { kind: 'entries', state: { entries } }

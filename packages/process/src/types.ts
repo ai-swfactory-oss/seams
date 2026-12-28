@@ -69,7 +69,14 @@ export interface RepeatedInputPath {
 
 export type ExecutionRefusal = UnknownInvocation | RepeatedInputPath
 
-export type Execution = RecordedExecution | ExecutionRefusal
+export interface ContainerNotRemoved {
+  readonly kind: 'container-not-removed'
+  readonly container: string
+  readonly removal: Execution
+  readonly outcome: Execution
+}
+
+export type Execution = RecordedExecution | ExecutionRefusal | ContainerNotRemoved
 
 export type NotStartedReason = 'not-found' | 'permission-denied' | 'unsupported-host' | 'other'
 

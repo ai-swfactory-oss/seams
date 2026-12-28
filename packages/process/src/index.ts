@@ -4,6 +4,7 @@ export { libcOf } from './libc'
 export { type Launch, launchRefusal, type NamespaceVerdict } from './namespace'
 export { applyBackPlan, type ApplyStep, changesFromUpper, type OverlayChange, type UpperEntry } from './overlay'
 export type {
+  ContainerNotRemoved,
   Ending,
   Execution,
   ExecutionContentRefusal,
