@@ -14,8 +14,8 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { dirname, join, relative } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { createNodeFiles } from '@ai-swfactory-oss/files/node'
 
@@ -32,7 +32,7 @@ for (const path of ['/usr/bin/env', '/bin/cat', '/bin/sleep', '/bin/chmod', '/bi
   }
 }
 
-const HOST = { os: 'darwin', arch: 'arm64' }
+const HOST = { os: 'darwin', arch: 'arm64', libc: 'musl' }
 
 const INVOCATION = {
   program: { package: 'run', version: '1.0.0' },
@@ -61,6 +61,45 @@ const envSetup = root => {
 
   symlinkSync('/usr/bin/env', join(root, 'env'))
 }
+
+const storeFolder = (root, name) => join(root, 'node_modules', '.pnpm', `${name}@1.0.0`, 'node_modules')
+
+const storePackage = (root, name, files) => {
+  const manifest = { text: JSON.stringify({ name, version: '1.0.0' }), mode: 0o644 }
+  for (const [path, { text, mode }] of Object.entries({ 'package.json': manifest, ...files })) {
+    const full = join(storeFolder(root, name), name, path)
+    mkdirSync(dirname(full), { recursive: true })
+    writeFileSync(full, text, { mode })
+  }
+}
+
+const linkFrom = (folder, root, name) => symlinkSync(relative(folder, join(storeFolder(root, name), name)), join(folder, name))
+
+const pnpmInstall = targetScript => root => {
+  storePackage(root, 'sdk', { 'dist/index.js': { text: '', mode: 0o644 } })
+  storePackage(root, 'tool-darwin-arm64', {
+    'bin/tool': { text: targetScript, mode: 0o755 },
+    'share/data.txt': { text: 'tool data', mode: 0o644 },
+  })
+  storePackage(root, 'cli', {
+    'dist/bin.js': { text: "process.stdout.write([process.execPath, ...process.argv.slice(2)].join(' '))\n", mode: 0o644 },
+  })
+  linkFrom(join(root, 'node_modules'), root, 'sdk')
+  linkFrom(storeFolder(root, 'sdk'), root, 'tool-darwin-arm64')
+  linkFrom(storeFolder(root, 'sdk'), root, 'cli')
+}
+
+const anchorOf = root => pathToFileURL(join(storeFolder(root, 'sdk'), 'sdk', 'dist', 'index.js')).href
+
+const toolLocation = env => root => ({
+  anchor: anchorOf(root),
+  targets: { 'linux-x64-glibc': 'tool-linux-x64-glibc/bin/tool', 'darwin-arm64': 'tool-darwin-arm64/bin/tool' },
+  env,
+})
+
+const PRINT_PATH = '#!/bin/sh\nprintf "darwin-arm64 PATH=[$PATH]"\n'
+
+const PRINT_DATA = '#!/bin/sh\n/bin/cat "$TOOL_DATA"\n'
 
 const CASES = [
   {
@@ -140,7 +179,7 @@ const CASES = [
   {
     name: 'refuses-overlay-host',
     invocation: INVOCATION,
-    host: { os: 'linux', arch: 'x64' },
+    host: { os: 'linux', arch: 'x64', libc: 'glibc' },
     setup: root => script(root, "#!/bin/sh\nprintf 'x' > ran.txt\n"),
     recordAfter: true,
   },
@@ -169,6 +208,40 @@ const CASES = [
     invocation: { ...INVOCATION, location: { anchor: 'file:///x/index.js', module: 'bin' } },
     setup: root => script(root, "#!/bin/sh\nprintf 'x' > ran.txt\n"),
   },
+  {
+    name: 'native-target-under-pnpm',
+    invocation: { ...INVOCATION, env: { PATH: '' } },
+    locate: toolLocation({}),
+    setup: pnpmInstall(PRINT_PATH),
+  },
+  {
+    name: 'native-target-location-env',
+    invocation: { ...INVOCATION, env: { PATH: '' } },
+    locate: toolLocation({ TOOL_DATA: 'share/data.txt' }),
+    setup: pnpmInstall(PRINT_DATA),
+  },
+  {
+    name: 'native-target-env-in-both',
+    invocation: { ...INVOCATION, env: { PATH: '', TOOL_DATA: 'caller.txt' } },
+    locate: toolLocation({ TOOL_DATA: 'share/data.txt' }),
+    setup: root => {
+      pnpmInstall(PRINT_DATA)(root)
+      writeFileSync(join(root, 'caller.txt'), 'caller data')
+    },
+  },
+  {
+    name: 'native-target-without-entry',
+    invocation: INVOCATION,
+    host: { os: 'darwin', arch: 'x64', libc: 'musl' },
+    locate: toolLocation({}),
+    setup: pnpmInstall(PRINT_PATH),
+  },
+  {
+    name: 'module-entry',
+    invocation: { ...INVOCATION, args: ['--version'] },
+    locate: root => ({ anchor: anchorOf(root), module: 'cli/dist/bin.js' }),
+    setup: pnpmInstall(PRINT_PATH),
+  },
 ]
 
 const { createNodeProcess } = await import(join(PACKAGE, 'dist', 'node', 'index.js'))
@@ -176,7 +249,7 @@ const { executionToJson } = await import(join(PACKAGE, 'dist', 'index.js'))
 
 const freshRoot = () => realpathSync(mkdtempSync(join(tmpdir(), 'process-node-')))
 
-const scrubText = (text, root) => text.replaceAll(root, '<root>')
+const scrubText = (text, root) => text.replaceAll(root, '<root>').replaceAll(process.execPath, '<node>')
 
 const scrubBytes = (bytes, root) => new TextEncoder().encode(scrubText(new TextDecoder().decode(bytes), root))
 
@@ -202,13 +275,13 @@ const walk = (root, prefix) =>
   })
 
 const cases = []
-for (const { name, invocation, setup, mirrored, settleMs, recordAfter, host } of CASES) {
+for (const { name, invocation, locate, setup, mirrored, settleMs, recordAfter, host } of CASES) {
   const root = freshRoot()
   const mirror = mirrored === true ? freshRoot() : root
   try {
     setup(root, mirror)
     const adapter = createNodeProcess({ root, host: host === undefined ? HOST : host }, { files: createNodeFiles({ root: mirror }) })
-    const outcome = await adapter.execute(invocation)
+    const outcome = await adapter.execute(locate === undefined ? invocation : { ...invocation, location: locate(root) })
     if (settleMs !== undefined) await new Promise(resolve => setTimeout(resolve, settleMs))
     const execution = executionToJson(scrubbed(outcome, root))
     if (recordAfter === true) cases.push({ name, execution, after: walk(root, '').sort(byPath) })

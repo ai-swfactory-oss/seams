@@ -11,6 +11,7 @@
       "hostModules": [
         "node:child_process",
         "node:fs/promises",
+        "node:module",
         "node:path",
         "node:process",
         "node:timers"

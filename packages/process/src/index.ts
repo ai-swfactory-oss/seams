@@ -4,6 +4,7 @@ export { checkLocation } from './domain/location'
 export { type Launch, launchRefusal, UserNamespacesUnavailableError } from './domain/namespace'
 export { applyBackPlan, type ApplyStep, changesFromUpper, type OverlayChange, type UpperEntry } from './domain/overlay'
 export { EXIT_FAILURE, EXIT_SUCCESS, exitCodeOf } from './exit-code'
+export { libcOf } from './libc'
 export type {
   CheckedExitCode,
   CheckedInvocation,

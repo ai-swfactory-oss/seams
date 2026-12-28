@@ -28,11 +28,16 @@ Real-engine runs are generated in ai-swfactory-oss/seams#69.
 
 `createNodeProcess({ root, host }, { files })`, from `@ai-swfactory-oss/process/node`, runs an invocation in place in `root` and returns the changes it detected. The `files` port must be rooted at the same `root`.
 
+- `host` is `{ os, arch, libc }`, and the adapter reads none of them itself. `os` and `arch` are the names Node.js uses. `libc` is `glibc` or `musl`: `libcOf(report)`, from `@ai-swfactory-oss/process`, tells it from the Node.js runtime report, and answers `musl` when the report names no glibc version.
 - Only an in-place host runs. A host whose capture is overlay (linux) is not-started with reason `unsupported-host`, until the adapter has an overlay branch.
-- The location must be a path inside `root`. Anything else, such as a native target table, a module entry or a path outside `root`, is not-started with reason `other`, naming the location.
+- The location takes one of three forms:
+  - A path inside `root` runs that file. A path outside `root` is not-started with reason `other`, naming the location.
+  - A native target table, `{ anchor, targets, env }`, runs the file of the package that `targets` names for the host. The key `<os>-<arch>-<libc>` is used first, then `<os>-<arch>`, which fits any libc.
+  - A module entry, `{ anchor, module }`, runs that file with the Node.js that runs the adapter.
+- The file of a table or a module entry is resolved from `anchor`, the way `createRequire` does it. No PATH is read. A table without an entry for the host is not-started with reason `unsupported-host`, naming the target. A package that is not installed is not-started with reason `not-found`, naming the package, and for a table the target too.
 - `input` describes the files the caller has already put in `root`. The adapter neither writes it into `root` nor compares it with `root`.
 
-The child gets exactly the invocation's environment, and nothing is inherited. Its cwd is under `root`. Its stdin is written and then closed, and empty stdin means no input. At the time limit, the child's whole process group is killed. When the time limit fired after the process had already exited, the run ends `exited` with its exit code.
+The child gets exactly the invocation's environment and the `env` of a native target table, and nothing is inherited. A value in that `env` is a path relative to the folder of the selected package, and the child gets it as an absolute path. When both name the same variable, the table's value is used. Its cwd is under `root`. Its stdin is written and then closed, and empty stdin means no input. At the time limit, the child's whole process group is killed. When the time limit fired after the process had already exited, the run ends `exited` with its exit code.
 
 Changes come from a stat-only walk of `root` before and after the run.
 

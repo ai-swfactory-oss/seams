@@ -9,7 +9,7 @@ Ending: type Ending = { readonly exitCode: number; readonly kind: 'exited'; } | 
 Execution: type Execution = (Ending & Streams & { readonly changes: readonly OverlayChange[]; }) | ({ readonly ending: Ending; readonly failure: FailedChange; readonly kind: 'unread-changes'; } & Streams) | NotStarted;
 ExecutionJson: type ExecutionJson = (Ending & { readonly changes: readonly OverlayChangeJson[]; readonly stderr: string; readonly stdout: string; }) | { readonly ending: Ending; readonly failure: FailedChange; readonly kind: 'unread-changes'; readonly stderr: string; readonly stdout: string; } | NotStarted;
 ExitCode: type ExitCode = number & { readonly __brand: 'ExitCode'; };
-HostFacts: interface HostFacts { readonly os: string; readonly arch: string; }
+HostFacts: interface HostFacts { readonly os: string; readonly arch: string; readonly libc: 'glibc' | 'musl'; }
 Invocation: interface Invocation { readonly program: ProgramIdentity; readonly location: Location; readonly args: readonly string[]; readonly cwd: string; readonly env: Readonly<Record<string, string>>; readonly input: Tree; readonly stdin: Uint8Array; readonly timeLimitMs: number; }
 InvocationJson: interface InvocationJson { readonly program: ProgramIdentity; readonly args: readonly string[]; readonly cwd: string; readonly env: Readonly<Record<string, string>>; readonly input: TreeJson; readonly stdin: string; readonly timeLimitMs: number; }
 Launch: interface Launch { readonly exitCode: number; readonly stderr: string; }
@@ -42,4 +42,5 @@ exitCodeOf: const exitCodeOf: (value: number) => CheckedExitCode
 invocationFromJson: const invocationFromJson: (json: InvocationJson, location: Location) => CheckedInvocation
 invocationToJson: const invocationToJson: (invocation: Invocation) => InvocationJson
 launchRefusal: const launchRefusal: (launch: Launch) => UserNamespacesUnavailableError | undefined
+libcOf: const libcOf: (report: object) => HostFacts["libc"]
 parseProcessState: const parseProcessState: (value: unknown) => ParsedProcessState

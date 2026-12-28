@@ -225,8 +225,8 @@
       "name": "refuses-native-targets-location",
       "execution": {
         "kind": "not-started",
-        "reason": "other",
-        "message": "the node adapter runs only a path inside its root, and {\"anchor\":\"file:///app/node_modules/@ai-swfactory-oss/yamllint/dist/index.js\",\"targets\":{\"linux-x64-glibc\":\"@ai-swfactory-oss/yamllint-linux-x64-glibc/bin/yamllint\",\"darwin-arm64\":\"@ai-swfactory-oss/yamllint-darwin-arm64/bin/yamllint\"},\"env\":{}} is not one"
+        "reason": "not-found",
+        "message": "the target darwin-arm64 did not start: the package @ai-swfactory-oss/yamllint-darwin-arm64 is not installed, or has no file bin/yamllint"
       }
     },
     {
@@ -234,7 +234,55 @@
       "execution": {
         "kind": "not-started",
         "reason": "other",
-        "message": "the node adapter runs only a path inside its root, and {\"anchor\":\"file:///x/index.js\",\"module\":\"bin\"} is not one"
+        "message": "the location {\"anchor\":\"file:///x/index.js\",\"module\":\"bin\"} is neither a native target table nor a module entry"
+      }
+    },
+    {
+      "name": "native-target-under-pnpm",
+      "execution": {
+        "kind": "exited",
+        "exitCode": 0,
+        "stdout": "ZGFyd2luLWFybTY0IFBBVEg9W10=",
+        "stderr": "",
+        "changes": []
+      }
+    },
+    {
+      "name": "native-target-location-env",
+      "execution": {
+        "kind": "exited",
+        "exitCode": 0,
+        "stdout": "dG9vbCBkYXRh",
+        "stderr": "",
+        "changes": []
+      }
+    },
+    {
+      "name": "native-target-env-in-both",
+      "execution": {
+        "kind": "exited",
+        "exitCode": 0,
+        "stdout": "dG9vbCBkYXRh",
+        "stderr": "",
+        "changes": []
+      }
+    },
+    {
+      "name": "native-target-without-entry",
+      "execution": {
+        "kind": "not-started",
+        "reason": "unsupported-host",
+        "message": "the location has no entry for the target darwin-x64"
+      }
+    },
+    {
+      "name": "module-entry",
+      "execution": {
+        "kind": "exited",
+        "exitCode": 0,
+        "stdout": "PG5vZGU+IC0tdmVyc2lvbg==",
+        "stderr": "",
+        "changes": []
       }
     }
   ]
