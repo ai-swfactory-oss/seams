@@ -34,8 +34,20 @@ describe('the interrupts of a memory own process', () => {
   let received: MemoryOwnProcess
 
   beforeAll(async () => {
-    interrupted = createMemoryOwnProcess({ ...UNTOUCHED, interrupts: ['SIGTERM', 'SIGINT'] })
-    received = createMemoryOwnProcess({ ...UNTOUCHED, interrupts: ['SIGTERM', 'SIGINT'] })
+    interrupted = createMemoryOwnProcess({
+      ...UNTOUCHED,
+      interrupts: [
+        { kind: 'received', signal: 'SIGTERM' },
+        { kind: 'received', signal: 'SIGINT' },
+      ],
+    })
+    received = createMemoryOwnProcess({
+      ...UNTOUCHED,
+      interrupts: [
+        { kind: 'received', signal: 'SIGTERM' },
+        { kind: 'received', signal: 'SIGINT' },
+      ],
+    })
     await received.receiveInterrupt()
   })
 
@@ -49,7 +61,7 @@ describe('the interrupts of a memory own process', () => {
       endCodes: [],
       endSignals: [],
       endFailed: { kind: 'end-failed', message: 'this process still runs' },
-      interrupts: ['SIGINT'],
+      interrupts: [{ kind: 'received', signal: 'SIGINT' }],
     })
   })
 })
@@ -87,8 +99,8 @@ describe('a memory own process interrupted while no call waits', () => {
   let passed: MemoryOwnProcess
 
   beforeAll(() => {
-    idle = createMemoryOwnProcess({ ...UNTOUCHED, interrupts: ['SIGTERM'] })
-    passed = createMemoryOwnProcess({ ...UNTOUCHED, interrupts: ['SIGTERM'] })
+    idle = createMemoryOwnProcess({ ...UNTOUCHED, interrupts: [{ kind: 'received', signal: 'SIGTERM' }] })
+    passed = createMemoryOwnProcess({ ...UNTOUCHED, interrupts: [{ kind: 'received', signal: 'SIGTERM' }] })
     passed.interrupt('SIGINT')
   })
 
@@ -102,7 +114,57 @@ describe('a memory own process interrupted while no call waits', () => {
       endCodes: [],
       endSignals: [],
       endFailed: { kind: 'end-failed', message: 'this process still runs' },
-      interrupts: ['SIGTERM'],
+      interrupts: [{ kind: 'received', signal: 'SIGTERM' }],
+    })
+  })
+})
+
+describe('a memory own process that cannot listen for an interrupt', () => {
+  let failing: MemoryOwnProcess
+  let failingNext: MemoryOwnProcess
+
+  beforeAll(async () => {
+    failing = createMemoryOwnProcess({ ...UNTOUCHED, interrupts: [{ kind: 'receive-failed', message: 'no listener' }] })
+    failingNext = createMemoryOwnProcess({
+      ...UNTOUCHED,
+      interrupts: [
+        { kind: 'received', signal: 'SIGINT' },
+        { kind: 'receive-failed', message: 'no listener' },
+      ],
+    })
+    await failingNext.receiveInterrupt()
+  })
+
+  it('receiving an interrupt from a memory own process returns the failure its state lists first', async () => {
+    expect(await failing.receiveInterrupt()).toStrictEqual({ kind: 'receive-failed', message: 'no listener' })
+  })
+
+  it('receiving an interrupt again from a memory own process returns the failure its state lists second', async () => {
+    expect(await failingNext.receiveInterrupt()).toStrictEqual({ kind: 'receive-failed', message: 'no listener' })
+  })
+})
+
+describe('a memory own process that has returned a failure to listen', () => {
+  let failed: MemoryOwnProcess
+
+  beforeAll(async () => {
+    failed = createMemoryOwnProcess({
+      ...UNTOUCHED,
+      interrupts: [
+        { kind: 'receive-failed', message: 'no listener' },
+        { kind: 'received', signal: 'SIGINT' },
+      ],
+    })
+    await failed.receiveInterrupt()
+  })
+
+  it('a failure to listen that a memory own process has returned is gone from its state', () => {
+    expect(failed.state()).toStrictEqual({
+      exitCodes: [],
+      endCodes: [],
+      endSignals: [],
+      endFailed: { kind: 'end-failed', message: 'this process still runs' },
+      interrupts: [{ kind: 'received', signal: 'SIGINT' }],
     })
   })
 })

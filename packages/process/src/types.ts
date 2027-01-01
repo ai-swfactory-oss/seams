@@ -159,7 +159,7 @@ export interface OwnProcessState {
   readonly endCodes: readonly ExitCode[]
   readonly endSignals: readonly string[]
   readonly endFailed: EndFailed
-  readonly interrupts: readonly InterruptSignal[]
+  readonly interrupts: readonly InterruptOutcome[]
 }
 
 export interface InvocationJson {

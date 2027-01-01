@@ -22,9 +22,9 @@ export const createMemoryOwnProcess = (state: OwnProcessState): MemoryOwnProcess
       new Promise<InterruptOutcome>(resolve => {
         const next = current.interrupts.slice(0, 1)
         if (next.length === 0) waiting = [...waiting, resolve]
-        for (const signal of next) {
+        for (const outcome of next) {
           current = { ...current, interrupts: current.interrupts.slice(1) }
-          resolve({ kind: 'received', signal })
+          resolve(outcome)
         }
       }),
     interrupt: signal => {

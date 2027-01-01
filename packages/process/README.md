@@ -110,7 +110,8 @@ The memory adapter's `attach` writes the recorded bytes to the given collectors 
 - While `attach` runs a program, a waiting `receiveInterrupt` gets the signals too. Do not call it if the program alone should handle Ctrl-C.
 - `createMemoryOwnProcess({ exitCodes: [], endCodes: [], endSignals: [], endFailed, interrupts: [] })`, from `@ai-swfactory-oss/process/memory`, ends nothing.
   - It records the codes given to `setExitCode` in `state().exitCodes`, those given to `end` in `state().endCodes` and the signals given to `endBySignal` in `state().endSignals`, in call order. `end` and `endBySignal` return the `endFailed` of the state.
-  - Each `receiveInterrupt` takes the first signal out of `interrupts` and returns it. With none left it waits for `interrupt`.
+  - `interrupts` lists the answers of the next calls, each as `{ kind: 'received', signal }` or `{ kind: 'receive-failed', message }`. Each `receiveInterrupt` takes the first one out of the list and returns it. With none left it waits for `interrupt`.
+  - A listed answer goes to the next call at once, so a state cannot let a call wait for `interrupt` and make a later one fail. For that case, list the received signal first and the failure after it.
   - `interrupt(signal)` belongs to the memory adapter only. It answers every waiting `receiveInterrupt` with that signal and returns `{ kind: 'answered' }`. With no call waiting it returns `{ kind: 'none-waiting' }` and changes nothing: the signal is not kept for a later call.
 
 ## Licence
