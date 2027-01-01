@@ -147,7 +147,11 @@ describe('the attached run of the node adapter', () => {
   let attached: AttachProcess
 
   beforeAll(() => {
-    attached = createNodeAttachProcess({ root: '/', host: { os: 'linux', arch: 'x64', libc: 'glibc' } })
+    attached = createNodeAttachProcess({
+      root: '/',
+      host: { os: 'linux', arch: 'x64', libc: 'glibc' },
+      forward: ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'],
+    })
   })
 
   it("an attached run returns exited with the child's exit code", async () => {

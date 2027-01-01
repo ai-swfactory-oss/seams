@@ -62,7 +62,7 @@ A failed run leaves its partial writes in `root`. When changed contents couldn't
 
 ## Attached runs
 
-`AttachProcess` is an interface of its own beside `Process`, with one operation: `attach(invocation, stdio)`. It runs a program with the caller's stdin, stdout and stderr, and returns how the program ended. `createNodeAttachProcess({ root, host })`, from `@ai-swfactory-oss/process/node`, implements it on Linux and macOS. The container adapter does not offer it.
+`AttachProcess` is an interface of its own beside `Process`, with one operation: `attach(invocation, stdio)`. It runs a program with the caller's stdin, stdout and stderr, and returns how the program ended. `createNodeAttachProcess({ root, host, forward })`, from `@ai-swfactory-oss/process/node`, implements it on Linux and macOS. The container adapter does not offer it.
 
 - The invocation holds the program, its location, args, cwd and env, with the meaning they have for `createNodeProcess`. It has no input tree, no stdin bytes and no time limit.
 - `stdio` holds `stdin`, `stdout` and `stderr`. Each is `{ kind: 'shared' }`, and the program uses the caller's own stream, or `given`:
@@ -73,7 +73,10 @@ A failed run leaves its partial writes in `root`. When changed contents couldn't
 - With a collector, `attach` returns once the stream is closed. A process that the program left running and that still holds the stream keeps it open.
 - When the program ends while a read of a given stdin is still open, `attach` returns without waiting for the read. The read itself is not cancelled, so it can take one more chunk from its source.
 
-The program runs in the caller's process group, so it keeps the caller's terminal. While it runs, SIGINT, SIGTERM, SIGHUP and SIGQUIT received by the caller are forwarded to it, and they do not end the caller. At a terminal, Ctrl-C reaches the program twice: once from the terminal, which signals the whole process group, and once forwarded by the caller.
+The program runs in the caller's process group, so it keeps the caller's terminal. While it runs, SIGINT, SIGTERM, SIGHUP and SIGQUIT do not end the caller. `forward` lists those of them that the caller sends on to the program when it receives them. An empty list sends on none.
+
+- Leave out SIGINT and SIGQUIT when the program shares the caller's terminal: `forward: ['SIGTERM', 'SIGHUP']`. At Ctrl-C the terminal sends SIGINT to the whole process group, so the program gets it anyway, and a listed SIGINT reaches it a second time. A program that quits at the second Ctrl-C can then quit at the first one. The same holds for SIGQUIT and Ctrl-\.
+- A signal that is not listed and is sent to the caller alone, for example with `kill -INT <pid>`, does not reach the program. The adapter cannot tell where a signal came from. List the signal if it must reach the program that way.
 
 `endOwnProcessAs(ending)`, from the same entry, ends the calling process as the program ended: with the same exit code, or by the same signal. Output that the caller has already written is written out first. The function removes the caller's own listeners for that signal. It returns only when the process could not be ended, with `end-failed` and a message. This happens, for example, when the process is the first one in a container, which the system does not end by its own signal.
 

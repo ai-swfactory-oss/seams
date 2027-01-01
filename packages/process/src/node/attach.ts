@@ -21,7 +21,9 @@ type Ended = AttachedEnding | AttachFailed | StartFailed
 
 type Failed = (failure: AttachFailed) => void
 
-const FORWARDED: readonly NodeJS.Signals[] = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT']
+export type ForwardedSignal = 'SIGINT' | 'SIGTERM' | 'SIGHUP' | 'SIGQUIT'
+
+const LISTENED: readonly ForwardedSignal[] = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT']
 
 const startFailedBy = (caught: unknown): StartFailed => ({ kind: 'start-failed', code: codeTextOf(codeOf(caught)) })
 
@@ -35,8 +37,9 @@ interface Forwarding {
   readonly stop: () => void
 }
 
-const forwardingTo = (children: readonly ChildProcess[], failed: Failed): Forwarding => {
+const forwardingTo = (children: readonly ChildProcess[], forwarded: readonly ForwardedSignal[], failed: Failed): Forwarding => {
   const forward = (signal: NodeJS.Signals): void => {
+    if (!forwarded.some(listed => listed === signal)) return
     const sent = fromThrowing((): void => {
       for (const child of children) child.kill(signal)
     }, attachFailedBy)
@@ -45,13 +48,13 @@ const forwardingTo = (children: readonly ChildProcess[], failed: Failed): Forwar
   return {
     start: () => {
       const listening = fromThrowing((): void => {
-        for (const signal of FORWARDED) process.on(signal, forward)
+        for (const signal of LISTENED) process.on(signal, forward)
       }, attachFailedBy)
       if (!listening.ok) failed(listening.error)
     },
     stop: () => {
       const stopped = fromThrowing((): void => {
-        for (const signal of FORWARDED) process.off(signal, forward)
+        for (const signal of LISTENED) process.off(signal, forward)
       }, attachFailedBy)
       if (!stopped.ok) failed(stopped.error)
     },
@@ -158,14 +161,14 @@ const run = async (program: Program, stdio: AttachedStdio, { children, outputs, 
   return Promise.race([end, supply(child, stdin, stdio.stdin.stream, failed).then(() => end)])
 }
 
-export const attachProgram = async (program: Program, stdio: AttachedStdio): Promise<Ended> => {
+export const attachProgram = async (program: Program, stdio: AttachedStdio, forwarded: readonly ForwardedSignal[]): Promise<Ended> => {
   const failures: AttachFailed[] = []
   const children: ChildProcess[] = []
   const outputs: Promise<void>[] = []
   const failed = (failure: AttachFailed): void => {
     failures.push(failure)
   }
-  const forwarding = forwardingTo(children, failed)
+  const forwarding = forwardingTo(children, forwarded, failed)
   forwarding.start()
   const ended = failures[0] ?? (await run(program, stdio, { children, outputs, failed }))
   forwarding.stop()

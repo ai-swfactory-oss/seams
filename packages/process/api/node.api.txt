@@ -1,4 +1,5 @@
-createNodeAttachProcess: const createNodeAttachProcess: (data: { readonly host: HostFacts; readonly root: string; }) => AttachProcess
+ForwardedSignal: type ForwardedSignal = 'SIGINT' | 'SIGTERM' | 'SIGHUP' | 'SIGQUIT';
+createNodeAttachProcess: const createNodeAttachProcess: (data: { readonly forward: readonly ForwardedSignal[]; readonly host: HostFacts; readonly root: string; }) => AttachProcess
 createNodeOwnProcess: const createNodeOwnProcess: () => OwnProcess
 createNodeProcess: const createNodeProcess: (data: { readonly host: HostFacts; readonly root: string; }, ports: { readonly files: Files; }) => Process
 createUncapturedNodeProcess: const createUncapturedNodeProcess: (data: { readonly host: HostFacts; readonly root: string; }) => Process

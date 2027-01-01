@@ -25,9 +25,10 @@ import type {
   NotStartedReason,
   Process,
 } from '../types'
-import { attachProgram, type Program } from './attach'
+import { attachProgram, type ForwardedSignal, type Program } from './attach'
 import { codeOf, codeTextOf, walkRoot } from './walk'
 
+export type { ForwardedSignal } from './attach'
 export { endOwnProcessAs } from './end-own-process'
 export { createNodeOwnProcess } from './own-process'
 
@@ -238,11 +239,15 @@ export const createUncapturedNodeProcess = (data: { readonly root: string; reado
   },
 })
 
-export const createNodeAttachProcess = (data: { readonly root: string; readonly host: HostFacts }): AttachProcess => ({
+export const createNodeAttachProcess = (data: {
+  readonly root: string
+  readonly host: HostFacts
+  readonly forward: readonly ForwardedSignal[]
+}): AttachProcess => ({
   attach: async (invocation, stdio) => {
     const program = programOf(data.root, data.host, invocation)
     if (program.kind === 'not-started') return program
-    const ended = await attachProgram(program, stdio)
+    const ended = await attachProgram(program, stdio, data.forward)
     return ended.kind === 'start-failed' ? didNotStart(program.command, ended.code) : ended
   },
 })
