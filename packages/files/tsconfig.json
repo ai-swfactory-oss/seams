@@ -25,7 +25,6 @@
     "allowSyntheticDefaultImports": true,
     "forceConsistentCasingInFileNames": true,
     "isolatedModules": true,
-    "resolveJsonModule": true,
     "useDefineForClassFields": true,
     "allowJs": true,
     "checkJs": true,

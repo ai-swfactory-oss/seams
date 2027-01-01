@@ -1,17 +1,15 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { parseHttpState } from '../generate/index'
 import type { HttpRequest } from '../index'
 import { createMemoryHttp, type MemoryHttp } from './index'
 
 const LIMIT = 5_000
 
-describe('memory http whose exchanges are used in order', () => {
+describe('memory http with two exchanges, after the first is used', () => {
   let used: MemoryHttp
-  let failing: MemoryHttp
   let second: HttpRequest
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     const first: HttpRequest = {
       method: 'GET',
       url: 'https://api.example/a',
@@ -27,27 +25,37 @@ describe('memory http whose exchanges are used in order', () => {
       ],
     })
     await used.send(first)
-    await used.send(second)
-    failing = createMemoryHttp({
-      exchanges: [{ request: second, outcome: { kind: 'failure', reason: 'reset', message: 'socket hang up' } }],
+  })
+
+  describe('after the second is used', () => {
+    beforeEach(async () => {
+      await used.send(second)
     })
-  })
 
-  it('reports no leftover once every exchange is used', () => {
-    expect(used.state()).toEqual({ exchanges: [] })
-  })
-
-  it('a failure is answered as data', async () => {
-    expect(await failing.send(second)).toEqual({ kind: 'failure', reason: 'reset', message: 'socket hang up' })
+    it('reports no leftover once every exchange is used', () => {
+      expect(used.state()).toStrictEqual({ exchanges: [] })
+    })
   })
 })
 
-it.each([
-  ['no body', { method: 'GET', url: 'https://api.example/a', headers: [], timeLimitMs: LIMIT }, 'body'],
-  ['no time limit', { method: 'GET', url: 'https://api.example/a', headers: [], body: '' }, 'time-limit'],
-])('refuses as data a generated exchange whose request lacks its body or its time limit: %s', (_, request, field) => {
-  expect(parseHttpState({ exchanges: [{ request, outcome: { kind: 'response', status: 200, headers: [], body: '' } }] })).toEqual({
-    ok: false,
-    error: { kind: 'invalid-http-state', field },
+describe('memory http whose next exchange is a failure', () => {
+  let failing: MemoryHttp
+  let request: HttpRequest
+
+  beforeAll(() => {
+    request = {
+      method: 'GET',
+      url: 'https://api.example/b',
+      headers: [],
+      body: new Uint8Array(),
+      timeLimitMs: LIMIT,
+    }
+    failing = createMemoryHttp({
+      exchanges: [{ request, outcome: { kind: 'failure', reason: 'reset', message: 'socket hang up' } }],
+    })
+  })
+
+  it('a failure is answered as data', async () => {
+    expect(await failing.send(request)).toEqual({ kind: 'failure', reason: 'reset', message: 'socket hang up' })
   })
 })

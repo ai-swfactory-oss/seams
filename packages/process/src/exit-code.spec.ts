@@ -11,14 +11,6 @@ describe('an exit code', () => {
   it.each([[-1], [256], [1.5]])('exitCodeOf returns -1, 256 and 1.5 as invalid-exit-code: %s', value => {
     expect(exitCodeOf(value)).toStrictEqual({ ok: false, error: { kind: 'invalid-exit-code', value } })
   })
-
-  it('EXIT_SUCCESS is the exit code 0', () => {
-    expect(EXIT_SUCCESS).toBe(0)
-  })
-
-  it('EXIT_FAILURE is the exit code 1', () => {
-    expect(EXIT_FAILURE).toBe(1)
-  })
 })
 
 describe('exit codes given to a memory own process', () => {
@@ -30,10 +22,10 @@ describe('exit codes given to a memory own process', () => {
     recorded = createMemoryOwnProcess({ exitCodes: [] })
     recorded.setExitCode(two.value)
     recorded.setExitCode(EXIT_SUCCESS)
-    recorded.setExitCode(two.value)
+    recorded.setExitCode(EXIT_FAILURE)
   })
 
-  it('the memory own process records setExitCode calls 2, 0 and 2 in that order', () => {
-    expect(recorded.state()).toStrictEqual({ exitCodes: [2, 0, 2] })
+  it('the memory own process records setExitCode calls 2, 0 and 1 in that order', () => {
+    expect(recorded.state()).toStrictEqual({ exitCodes: [2, 0, 1] })
   })
 })

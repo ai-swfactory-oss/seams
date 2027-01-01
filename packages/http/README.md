@@ -18,7 +18,7 @@ Its limitations come from the platform's `fetch`:
 
 An adapter over Node's own http modules, for proxy or CA settings or a strict wire, waits until a consumer needs it.
 
-The adapter's real exchanges, including real network failures, are recorded by `tools/generate-node-exchanges.mjs` into `tests/generated/node-exchanges.json`, and the memory adapter replays them.
+The adapter is tested against a real server and against real network failures, in `tests/consumer/node.consumer.spec.ts`.
 
 ## Licence
 

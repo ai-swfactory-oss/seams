@@ -81,7 +81,7 @@ const segmentsMatch = (parts: readonly Part[], segments: readonly string[]): boo
   return charsMatch(part.tokens, Array.from(segment)) && segmentsMatch(rest, segments.slice(1))
 }
 
-export const globMatcher = (pattern: string): ((path: string) => boolean) => {
+export const createGlobMatcher = (pattern: string): ((path: string) => boolean) => {
   const alternatives = expandBraces(pattern).map(partsOf)
   return path => {
     const segments = path === '' ? [] : path.split('/')

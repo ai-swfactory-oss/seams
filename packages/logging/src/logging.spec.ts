@@ -32,67 +32,115 @@ describe('the answer of a log call', () => {
   })
 })
 
-describe('the terminal after log calls', () => {
-  let oneRecord: MemoryTerminal
-  let eachLevel: MemoryTerminal
-  let coloured: MemoryTerminal
-  let closed: MemoryTerminal
+describe('the terminal after a log call', () => {
+  describe('with one record that has fields', () => {
+    let terminal: MemoryTerminal
 
-  beforeAll(async () => {
-    oneRecord = createMemoryTerminal({ input: '', output: [], closed: [], writes: { kind: 'immediate' } })
-    await createLoggingSdk({ facts: PLAIN }, { terminal: oneRecord }).log({
-      level: 'info',
-      message: 'listening',
-      fields: { port: 8080, host: 'localhost', ready: true, user: null },
+    beforeAll(async () => {
+      terminal = createMemoryTerminal({ input: '', output: [], closed: [], writes: { kind: 'immediate' } })
+      await createLoggingSdk({ facts: PLAIN }, { terminal }).log({
+        level: 'info',
+        message: 'listening',
+        fields: { port: 8080, host: 'localhost', ready: true, user: null },
+      })
     })
-    eachLevel = createMemoryTerminal({ input: '', output: [], closed: [], writes: { kind: 'immediate' } })
-    const logging = createLoggingSdk({ facts: PLAIN }, { terminal: eachLevel })
-    await logging.log({ level: 'debug', message: 'a', fields: {} })
-    await logging.log({ level: 'info', message: 'b', fields: {} })
-    await logging.log({ level: 'warn', message: 'c', fields: {} })
-    await logging.log({ level: 'error', message: 'd', fields: {} })
-    coloured = createMemoryTerminal({ input: '', output: [], closed: [], writes: { kind: 'immediate' } })
-    await createLoggingSdk(
-      { facts: { env: {}, tty: { stdin: true, stdout: true, stderr: true, columns: 80 } } },
-      { terminal: coloured },
-    ).log({ level: 'error', message: 'failed', fields: { code: 2 } })
-    closed = createMemoryTerminal({ input: '', output: [], closed: ['stderr'], writes: { kind: 'immediate' } })
-    await createLoggingSdk({ facts: PLAIN }, { terminal: closed }).log({ level: 'info', message: 'lost', fields: {} })
-  })
 
-  it('a record is written as one stderr line: the level label, the message, then key=value fields in order', () => {
-    expect(oneRecord.state()).toEqual({
-      input: '',
-      output: [{ stream: 'stderr', text: 'INFO listening port=8080 host=localhost ready=true user=null\n' }],
-      closed: [],
-      writes: { kind: 'immediate' },
+    it('a record is written as one stderr line: the level label, the message, then key=value fields in order', () => {
+      expect(terminal.state()).toStrictEqual({
+        input: '',
+        output: [{ stream: 'stderr', text: 'INFO listening port=8080 host=localhost ready=true user=null\n' }],
+        closed: [],
+        writes: { kind: 'immediate' },
+      })
     })
   })
 
-  it('logging labels each level, and writes nothing to stdout', () => {
-    expect(eachLevel.state()).toEqual({
-      input: '',
-      output: [
-        { stream: 'stderr', text: 'DEBUG a\n' },
-        { stream: 'stderr', text: 'INFO b\n' },
-        { stream: 'stderr', text: 'WARN c\n' },
-        { stream: 'stderr', text: 'ERROR d\n' },
-      ],
-      closed: [],
-      writes: { kind: 'immediate' },
+  describe('at the debug level', () => {
+    let terminal: MemoryTerminal
+
+    beforeAll(async () => {
+      terminal = createMemoryTerminal({ input: '', output: [], closed: [], writes: { kind: 'immediate' } })
+      await createLoggingSdk({ facts: PLAIN }, { terminal }).log({ level: 'debug', message: 'a', fields: {} })
+    })
+
+    it('logging labels a debug record DEBUG, and writes nothing to stdout', () => {
+      expect(terminal.state()).toStrictEqual({
+        input: '',
+        output: [{ stream: 'stderr', text: 'DEBUG a\n' }],
+        closed: [],
+        writes: { kind: 'immediate' },
+      })
     })
   })
 
-  it('logging on a TTY stderr colours the level label', () => {
-    expect(coloured.state()).toEqual({
-      input: '',
-      output: [{ stream: 'stderr', text: '\u001b[31mERROR\u001b[39m failed code=2\n' }],
-      closed: [],
-      writes: { kind: 'immediate' },
+  describe('at the warn level', () => {
+    let terminal: MemoryTerminal
+
+    beforeAll(async () => {
+      terminal = createMemoryTerminal({ input: '', output: [], closed: [], writes: { kind: 'immediate' } })
+      await createLoggingSdk({ facts: PLAIN }, { terminal }).log({ level: 'warn', message: 'c', fields: {} })
+    })
+
+    it('logging labels a warn record WARN', () => {
+      expect(terminal.state()).toStrictEqual({
+        input: '',
+        output: [{ stream: 'stderr', text: 'WARN c\n' }],
+        closed: [],
+        writes: { kind: 'immediate' },
+      })
     })
   })
 
-  it('a record written after stderr has closed is not collected', () => {
-    expect(closed.state()).toEqual({ input: '', output: [], closed: ['stderr'], writes: { kind: 'immediate' } })
+  describe('at the error level', () => {
+    let terminal: MemoryTerminal
+
+    beforeAll(async () => {
+      terminal = createMemoryTerminal({ input: '', output: [], closed: [], writes: { kind: 'immediate' } })
+      await createLoggingSdk({ facts: PLAIN }, { terminal }).log({ level: 'error', message: 'd', fields: {} })
+    })
+
+    it('logging labels an error record ERROR', () => {
+      expect(terminal.state()).toStrictEqual({
+        input: '',
+        output: [{ stream: 'stderr', text: 'ERROR d\n' }],
+        closed: [],
+        writes: { kind: 'immediate' },
+      })
+    })
+  })
+
+  describe('on a TTY', () => {
+    let terminal: MemoryTerminal
+
+    beforeAll(async () => {
+      terminal = createMemoryTerminal({ input: '', output: [], closed: [], writes: { kind: 'immediate' } })
+      await createLoggingSdk({ facts: { env: {}, tty: { stdin: true, stdout: true, stderr: true, columns: 80 } } }, { terminal }).log({
+        level: 'error',
+        message: 'failed',
+        fields: { code: 2 },
+      })
+    })
+
+    it('logging on a TTY stderr colours the level label', () => {
+      expect(terminal.state()).toStrictEqual({
+        input: '',
+        output: [{ stream: 'stderr', text: '\u001b[31mERROR\u001b[39m failed code=2\n' }],
+        closed: [],
+        writes: { kind: 'immediate' },
+      })
+    })
+  })
+
+  describe('with stderr closed', () => {
+    let terminal: MemoryTerminal
+
+    beforeAll(async () => {
+      terminal = createMemoryTerminal({ input: '', output: [], closed: ['stderr'], writes: { kind: 'immediate' } })
+      await createLoggingSdk({ facts: PLAIN }, { terminal }).log({ level: 'info', message: 'lost', fields: {} })
+    })
+
+    it('a record written after stderr has closed is not collected', () => {
+      expect(terminal.state()).toStrictEqual({ input: '', output: [], closed: ['stderr'], writes: { kind: 'immediate' } })
+    })
   })
 })

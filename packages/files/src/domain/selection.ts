@@ -1,8 +1,8 @@
 import { normalisePath } from '../paths'
 import { map, type Result } from '../result'
 import type { InvalidPath, Selection } from '../types'
-import { globMatcher } from './glob'
-import { isWithin, relativeTo } from './path'
+import { createGlobMatcher } from './glob'
+import { isWithin, relativeTo } from './within'
 
 export interface SelectedRoot {
   readonly root: string
@@ -10,8 +10,8 @@ export interface SelectedRoot {
 }
 
 export const selectionMatcher = (selection: Selection): Result<SelectedRoot, InvalidPath> => {
-  const included = selection.include.map(globMatcher)
-  const excluded = selection.exclude.map(globMatcher)
+  const included = selection.include.map(createGlobMatcher)
+  const excluded = selection.exclude.map(createGlobMatcher)
   return map(
     (root: string): SelectedRoot => ({
       root,

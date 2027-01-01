@@ -1,10 +1,9 @@
 import { assert, beforeAll, describe, expect, it } from 'vitest'
 
-import generated from '../../tests/generated/node-results.json'
 import type { InvocationJson } from '../index'
 import { createMemoryProcess, type MemoryProcess } from '../memory/index'
-import type { Location, ProcessEntryJson } from '../types'
-import { generateProcessEntries } from './index'
+import type { AttachedEntryJson, Location, ProcessEntryJson } from '../types'
+import { generateAttachedEntries, generateProcessEntries } from './index'
 
 const LINT_ENTRY: ProcessEntryJson = {
   invocation: {
@@ -136,10 +135,28 @@ describe('the process generator over a memory process with one entry', () => {
   })
 })
 
-it("the attach recorder records an attached sh -c run's invocation, its stdout and stderr bytes and its ending as an attached entry", () => {
-  expect(generated.attachRecorder).toStrictEqual({
-    kind: 'entries',
-    state:
-      '{"entries":[{"invocation":{"program":{"package":"sh","version":"1.0.0"},"args":["-c","printf out; printf err >&2; exit 3"],"cwd":"","env":{}},"attached":{"kind":"exited","exitCode":3,"stdout":"b3V0","stderr":"ZXJy"}}]}',
+const ATTACHED_ENTRY: AttachedEntryJson = {
+  invocation: {
+    program: { package: 'sh', version: '1.0.0' },
+    args: ['-c', 'printf out; printf err >&2; exit 3'],
+    cwd: '',
+    env: {},
+  },
+  attached: { kind: 'exited', exitCode: 3, stdout: 'b3V0', stderr: 'ZXJy' },
+}
+
+describe('the attach recorder over a memory process with one attached entry', () => {
+  let memory: MemoryProcess
+
+  beforeAll(() => {
+    const created = createMemoryProcess({ entries: [ATTACHED_ENTRY] })
+    assert(created.kind === 'process', 'the memory process state is refused')
+    memory = created.process
+  })
+
+  it("the attach recorder records an attached sh -c run's invocation, its stdout and stderr bytes and its ending as an attached entry", async () => {
+    expect(
+      await generateAttachedEntries({ runs: [{ invocation: ATTACHED_ENTRY.invocation, location: 'sh' }] }, { process: memory }),
+    ).toStrictEqual({ kind: 'entries', state: { entries: [ATTACHED_ENTRY] } })
   })
 })

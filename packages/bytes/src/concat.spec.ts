@@ -10,6 +10,6 @@ describe('concatBytes', () => {
   })
 
   it('puts every part one after another, empty parts included', () => {
-    expect([...concatBytes(parts)]).toEqual([1, 2, 3, 4, 5, 6])
+    expect(concatBytes(parts)).toStrictEqual(new Uint8Array([1, 2, 3, 4, 5, 6]))
   })
 })

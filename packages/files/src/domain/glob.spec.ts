@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 
-import { globMatcher } from './glob'
+import { createGlobMatcher } from './glob'
 
 describe('the matcher of a glob', () => {
   let star: (path: string) => boolean
@@ -14,15 +14,15 @@ describe('the matcher of a glob', () => {
   let besideEscaped: (path: string) => boolean
 
   beforeAll(() => {
-    star = globMatcher('*.ts')
-    questionMark = globMatcher('a?c')
-    leading = globMatcher('**/*.ts')
-    trailing = globMatcher('src/**')
-    inner = globMatcher('a/**/b')
-    braces = globMatcher('*.{ts,{m,c}js}')
-    regexCharacters = globMatcher('[a]^b$.c+(d)|e')
-    escaped = globMatcher('dir\\*/sub\\{1\\,2\\}/x\\?.txt')
-    besideEscaped = globMatcher('\\{a\\,b\\}*.txt')
+    star = createGlobMatcher('*.ts')
+    questionMark = createGlobMatcher('a?c')
+    leading = createGlobMatcher('**/*.ts')
+    trailing = createGlobMatcher('src/**')
+    inner = createGlobMatcher('a/**/b')
+    braces = createGlobMatcher('*.{ts,{m,c}js}')
+    regexCharacters = createGlobMatcher('[a]^b$.c+(d)|e')
+    escaped = createGlobMatcher('dir\\*/sub\\{1\\,2\\}/x\\?.txt')
+    besideEscaped = createGlobMatcher('\\{a\\,b\\}*.txt')
   })
 
   it.each([
@@ -30,7 +30,7 @@ describe('the matcher of a glob', () => {
     ['.hidden.ts', true],
     ['dir/a.ts', false],
     ['a.tsx', false],
-  ])('globMatcher matches * within one segment, dotfiles included: %s', (path, expected) => {
+  ])('createGlobMatcher matches * within one segment, dotfiles included: %s', (path, expected) => {
     expect(star(path)).toBe(expected)
   })
 
@@ -38,7 +38,7 @@ describe('the matcher of a glob', () => {
     ['abc', true],
     ['a/c', false],
     ['ac', false],
-  ])('globMatcher matches ? as one character within one segment: %s', (path, expected) => {
+  ])('createGlobMatcher matches ? as one character within one segment: %s', (path, expected) => {
     expect(questionMark(path)).toBe(expected)
   })
 
@@ -46,7 +46,7 @@ describe('the matcher of a glob', () => {
     ['a.ts', true],
     ['x/a.ts', true],
     ['x/y/a.ts', true],
-  ])('globMatcher matches a leading ** as zero or more whole segments: %s', (path, expected) => {
+  ])('createGlobMatcher matches a leading ** as zero or more whole segments: %s', (path, expected) => {
     expect(leading(path)).toBe(expected)
   })
 
@@ -55,7 +55,7 @@ describe('the matcher of a glob', () => {
     ['src/a', true],
     ['src/a/b', true],
     ['srcx', false],
-  ])('globMatcher matches a trailing ** as zero or more whole segments: %s', (path, expected) => {
+  ])('createGlobMatcher matches a trailing ** as zero or more whole segments: %s', (path, expected) => {
     expect(trailing(path)).toBe(expected)
   })
 
@@ -64,7 +64,7 @@ describe('the matcher of a glob', () => {
     ['a/x/b', true],
     ['a/x/y/b', true],
     ['ab', false],
-  ])('globMatcher matches an inner ** as zero or more whole segments: %s', (path, expected) => {
+  ])('createGlobMatcher matches an inner ** as zero or more whole segments: %s', (path, expected) => {
     expect(inner(path)).toBe(expected)
   })
 
@@ -73,7 +73,7 @@ describe('the matcher of a glob', () => {
     ['a.mjs', true],
     ['a.cjs', true],
     ['a.js', false],
-  ])('globMatcher matches either alternative of a brace group, nested ones too: %s', (path, expected) => {
+  ])('createGlobMatcher matches either alternative of a brace group, nested ones too: %s', (path, expected) => {
     expect(braces(path)).toBe(expected)
   })
 

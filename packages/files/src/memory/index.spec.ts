@@ -1,6 +1,6 @@
 import { afterAll, assert, beforeAll, describe, expect, it } from 'vitest'
 
-import type { Change, Selection, TreeEntry, TreeJson } from '../types'
+import type { Change, Selection, TreeJson } from '../types'
 import { createMemoryFiles, type MemoryFiles } from './index'
 
 const EVERYTHING: Selection = { root: '', include: [], exclude: [] }
@@ -26,12 +26,14 @@ describe('the state after a pipe change at a free path and one at a path that ex
     const created = createMemoryFiles({ entries: [{ path: 'taken', kind: 'directory' }] })
     assert(created.kind === 'files', 'the initial tree is refused')
     files = created.files
-    await files.apply([{ kind: 'pipe', path: 'run/events' }])
-    await files.apply([{ kind: 'pipe', path: 'taken' }])
+    await files.apply([
+      { kind: 'pipe', path: 'run/events' },
+      { kind: 'pipe', path: 'taken' },
+    ])
   })
 
   it('a pipe change makes a named pipe at a free path and fails on a path that exists, so the state holds the new pipe beside the path that exists', () => {
-    expect(files.state()).toEqual({
+    expect(files.state()).toStrictEqual({
       entries: [
         { path: 'run/events', kind: 'pipe' },
         { path: 'taken', kind: 'directory' },
@@ -75,18 +77,18 @@ describe('a named pipe without a reader', () => {
 })
 
 describe('a snapshot of a tree with a named pipe', () => {
-  let entries: readonly TreeEntry[]
+  let files: MemoryFiles
 
-  beforeAll(async () => {
+  beforeAll(() => {
     const created = createMemoryFiles({ entries: [{ path: 'run/events', kind: 'pipe' }] })
     assert(created.kind === 'files', 'the initial tree is refused')
-    const snapshot = await created.files.snapshot(EVERYTHING)
-    assert(snapshot.kind === 'snapshot', 'the snapshot failed')
-    entries = snapshot.tree.entries
+    files = created.files
   })
 
-  it('a snapshot lists a named pipe as a pipe entry', () => {
-    expect(entries).toEqual([{ path: 'run/events', kind: 'pipe' }])
+  it('a snapshot lists a named pipe as a pipe entry', async () => {
+    expect(await files.snapshot(EVERYTHING)).toMatchObject({
+      tree: { entries: [{ path: 'run/events', kind: 'pipe' }] },
+    })
   })
 })
 
@@ -124,40 +126,45 @@ const SETUP: TreeJson = {
 }
 
 describe('the snapshots of a tree with files, a symlink and an empty directory', () => {
-  let everything: readonly TreeEntry[]
-  let selected: readonly TreeEntry[]
+  let files: MemoryFiles
 
-  beforeAll(async () => {
+  beforeAll(() => {
     const created = createMemoryFiles(SETUP)
     assert(created.kind === 'files', 'the initial tree is refused')
-    const whole = await created.files.snapshot(EVERYTHING)
-    assert(whole.kind === 'snapshot', 'the snapshot of every entry failed')
-    everything = whole.tree.entries
-    const part = await created.files.snapshot({ root: 'src', include: ['*.ts'], exclude: ['*.spec.ts'] })
-    assert(part.kind === 'snapshot', 'the snapshot of the selection failed')
-    selected = part.tree.entries
+    files = created.files
   })
 
-  it('the memory files snapshot lists every entry sorted by path, with only empty directories listed', () => {
-    expect(everything.map(entry => `${entry.kind} ${entry.path}`)).toEqual([
-      'file bin/run',
-      'directory empty',
-      'symlink link',
-      'file src/a.spec.ts',
-      'file src/a.ts',
-      'file src/b.ts',
-    ])
+  it('the memory files snapshot lists every entry sorted by path, with only empty directories listed', async () => {
+    expect(await files.snapshot(EVERYTHING)).toMatchObject({
+      tree: {
+        entries: [
+          { path: 'bin/run', content: new Uint8Array([35, 33]), executable: true, links: 1 },
+          { path: 'empty', kind: 'directory' },
+          { path: 'link', kind: 'symlink', target: 'src/a.ts' },
+          { path: 'src/a.spec.ts', content: new Uint8Array([115, 112, 101, 99]), executable: false, links: 1 },
+          { path: 'src/a.ts', content: new Uint8Array([97]), executable: false, links: 1 },
+          { path: 'src/b.ts', content: new Uint8Array([98]), executable: false, links: 1 },
+        ],
+      },
+    })
   })
 
-  it('the memory files snapshot selects under its root by include and exclude patterns relative to that root', () => {
-    expect(selected.map(entry => entry.path)).toEqual(['src/a.ts', 'src/b.ts'])
+  it('the memory files snapshot selects under its root by include and exclude patterns relative to that root', async () => {
+    expect(await files.snapshot({ root: 'src', include: ['*.ts'], exclude: ['*.spec.ts'] })).toMatchObject({
+      tree: {
+        entries: [
+          { path: 'src/a.ts', content: new Uint8Array([97]), executable: false, links: 1 },
+          { path: 'src/b.ts', content: new Uint8Array([98]), executable: false, links: 1 },
+        ],
+      },
+    })
   })
 })
 
 describe('the memory files apply', () => {
   let changes: readonly Change[]
   let files: MemoryFiles
-  let entries: readonly TreeEntry[]
+  let changed: MemoryFiles
 
   beforeAll(async () => {
     changes = [
@@ -169,39 +176,48 @@ describe('the memory files apply', () => {
     const created = createMemoryFiles(SETUP)
     assert(created.kind === 'files', 'the initial tree is refused')
     files = created.files
-    const changed = createMemoryFiles(SETUP)
-    assert(changed.kind === 'files', 'the initial tree is refused')
-    await changed.files.apply(changes)
-    const snapshot = await changed.files.snapshot(EVERYTHING)
-    assert(snapshot.kind === 'snapshot', 'the snapshot failed')
-    entries = snapshot.tree.entries
+    const other = createMemoryFiles(SETUP)
+    assert(other.kind === 'files', 'the initial tree is refused')
+    changed = other.files
+    await changed.apply(changes)
   })
 
   it('the memory files apply answers each change as applied', async () => {
     expect(await files.apply(changes)).toEqual([{ kind: 'applied' }, { kind: 'applied' }, { kind: 'applied' }, { kind: 'applied' }])
   })
 
-  it('the memory files apply applies each change in order and shows it in the next snapshot', () => {
-    expect(entries.map(entry => entry.path)).toEqual(['empty', 'lib/b.ts', 'link', 'out/new.txt', 'src/a.spec.ts', 'src/a.ts'])
+  it('the memory files apply applies each change in order and shows it in the next snapshot', async () => {
+    expect(await changed.snapshot(EVERYTHING)).toMatchObject({
+      tree: {
+        entries: [
+          { path: 'empty', kind: 'directory' },
+          { path: 'lib/b.ts', content: new Uint8Array([98]), executable: false, links: 1 },
+          { path: 'link', kind: 'symlink', target: 'src/a.ts' },
+          { path: 'out/new.txt', content: new Uint8Array([110, 101, 119]), executable: false, links: 1 },
+          { path: 'src/a.spec.ts', content: new Uint8Array([115, 112, 101, 99]), executable: false, links: 1 },
+          { path: 'src/a.ts', content: new Uint8Array([97]), executable: false, links: 1 },
+        ],
+      },
+    })
   })
 })
 
 describe('a snapshot after a write into a directory that a mkdir made', () => {
-  let entries: readonly TreeEntry[]
+  let files: MemoryFiles
 
   beforeAll(async () => {
     const created = createMemoryFiles({ entries: [] })
     assert(created.kind === 'files', 'the initial tree is refused')
-    await created.files.apply([
+    files = created.files
+    await files.apply([
       { kind: 'mkdir', path: 'a' },
       { kind: 'write', path: 'a/b', content: new TextEncoder().encode('b'), executable: false },
     ])
-    const snapshot = await created.files.snapshot(EVERYTHING)
-    assert(snapshot.kind === 'snapshot', 'the snapshot failed')
-    entries = snapshot.tree.entries
   })
 
-  it('the memory files snapshot holds no non-empty directory: after mkdir a and write a/b it lists a/b only', () => {
-    expect(entries.map(entry => entry.path)).toEqual(['a/b'])
+  it('the memory files snapshot holds no non-empty directory: after mkdir a and write a/b it lists a/b only', async () => {
+    expect(await files.snapshot(EVERYTHING)).toMatchObject({
+      tree: { entries: [{ path: 'a/b', content: new Uint8Array([98]), executable: false, links: 1 }] },
+    })
   })
 })

@@ -4,12 +4,11 @@ import { createMemoryClock, type MemoryClock } from './index'
 
 const START = 1_767_225_600_000
 
-describe('a memory clock that has been read twice', () => {
+describe('a memory clock that has been read once', () => {
   let clock: MemoryClock
 
   beforeAll(() => {
     clock = createMemoryClock({ now: START, monotonic: 0 })
-    clock.now()
     clock.now()
   })
 

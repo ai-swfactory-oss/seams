@@ -13,13 +13,6 @@ const FACTS: HostFacts = {
   locale: 'en-US',
 }
 
-const NEITHER_SET: readonly (readonly [string, HostFacts, string])[] = [
-  ['linux, both unset', { ...FACTS, env: {} }, '/home/ada/.cache'],
-  ['linux, both empty', { ...FACTS, env: { XDG_CACHE_HOME: '', LOCALAPPDATA: '' } }, '/home/ada/.cache'],
-  ['darwin', { ...FACTS, os: 'darwin', home: '/Users/ada' }, '/Users/ada/.cache'],
-  ['win32', { ...FACTS, os: 'win32', home: 'C:\\Users\\ada' }, 'C:\\Users\\ada\\.cache'],
-]
-
 describe('userCacheBase', () => {
   it('is XDG_CACHE_HOME when it is set, before LOCALAPPDATA', () => {
     expect(userCacheBase({ ...FACTS, env: { XDG_CACHE_HOME: '/var/cache/ada', LOCALAPPDATA: '/local' } })).toBe('/var/cache/ada')
@@ -35,7 +28,19 @@ describe('userCacheBase', () => {
     )
   })
 
-  it.each(NEITHER_SET)('is .cache in the home directory when neither is set, on every OS: %s', (_, facts, base) => {
-    expect(userCacheBase(facts)).toBe(base)
+  it('is .cache in the home directory on linux when both variables are unset', () => {
+    expect(userCacheBase({ ...FACTS, env: {} })).toBe('/home/ada/.cache')
+  })
+
+  it('is .cache in the home directory on linux when both variables are empty', () => {
+    expect(userCacheBase({ ...FACTS, env: { XDG_CACHE_HOME: '', LOCALAPPDATA: '' } })).toBe('/home/ada/.cache')
+  })
+
+  it('is .cache in the home directory on darwin when neither variable is set', () => {
+    expect(userCacheBase({ ...FACTS, os: 'darwin', home: '/Users/ada' })).toBe('/Users/ada/.cache')
+  })
+
+  it('is .cache in the home directory on win32, joined by a backslash, when neither variable is set', () => {
+    expect(userCacheBase({ ...FACTS, os: 'win32', home: 'C:\\Users\\ada' })).toBe('C:\\Users\\ada\\.cache')
   })
 })

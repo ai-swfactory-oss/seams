@@ -1,9 +1,8 @@
-import { assert, beforeAll, describe, expect, it } from 'vitest'
+import { assert, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
-import generated from '../../tests/generated/node-results.json'
 import { parseProcessState } from '../generate/index'
-import type { AttachOutcome, Invocation, InvocationJson, ProcessEntryJson, ProcessState } from '../types'
-import { createMemoryCollector, createMemoryProcess, type MemoryCollectorState, type MemoryProcess } from './index'
+import type { AttachedInvocation, Invocation, InvocationJson, ProcessEntryJson, ProcessState } from '../types'
+import { createMemoryCollector, createMemoryProcess, type MemoryCollector, type MemoryProcess } from './index'
 
 const WITHOUT_INPUT: InvocationJson = {
   program: { package: '@ai-swfactory-oss/yamllint', version: '1.37.1' },
@@ -25,23 +24,38 @@ const LINT_ENTRY: ProcessEntryJson = {
   execution: { kind: 'exited', exitCode: 0, stdout: '', stderr: '', changes: [] },
 }
 
-const INVALID: readonly (readonly [string, ProcessState, string])[] = [
-  [
-    'an execution whose stdout is not base64',
-    { entries: [{ ...LINT_ENTRY, execution: { kind: 'exited', exitCode: 0, stdout: 'not base64!', stderr: '', changes: [] } }] },
-    'entries[0].execution.stdout',
-  ],
-  [
-    'an execution whose stderr is not base64',
-    { entries: [{ ...LINT_ENTRY, execution: { kind: 'exited', exitCode: 0, stdout: '', stderr: 'not base64!', changes: [] } }] },
-    'entries[0].execution.stderr',
-  ],
-  [
-    'an execution whose written content is not base64',
-    {
+it('a memory process from a state that holds an execution whose stdout is not base64 is a refusal', () => {
+  expect(
+    createMemoryProcess({
       entries: [
         {
-          ...LINT_ENTRY,
+          invocation: LINT_INVOCATION,
+          execution: { kind: 'exited', exitCode: 0, stdout: 'not base64!', stderr: '', changes: [] },
+        },
+      ],
+    }),
+  ).toStrictEqual({ kind: 'invalid-state', at: 'entries[0].execution.stdout' })
+})
+
+it('a memory process from a state that holds an execution whose stderr is not base64 is a refusal', () => {
+  expect(
+    createMemoryProcess({
+      entries: [
+        {
+          invocation: LINT_INVOCATION,
+          execution: { kind: 'exited', exitCode: 0, stdout: '', stderr: 'not base64!', changes: [] },
+        },
+      ],
+    }),
+  ).toStrictEqual({ kind: 'invalid-state', at: 'entries[0].execution.stderr' })
+})
+
+it('a memory process from a state that holds an execution whose written content is not base64 is a refusal', () => {
+  expect(
+    createMemoryProcess({
+      entries: [
+        {
+          invocation: LINT_INVOCATION,
           execution: {
             kind: 'exited',
             exitCode: 0,
@@ -51,13 +65,8 @@ const INVALID: readonly (readonly [string, ProcessState, string])[] = [
           },
         },
       ],
-    },
-    'entries[0].execution.changes',
-  ],
-]
-
-it.each(INVALID)('a memory process from an invalid state is a refusal: the state holds %s', (_, state, at) => {
-  expect(createMemoryProcess(state)).toEqual({ kind: 'invalid-state', at })
+    }),
+  ).toStrictEqual({ kind: 'invalid-state', at: 'entries[0].execution.changes' })
 })
 
 const ENTRY_WITH_A_NON_EMPTY_DIRECTORY: ProcessEntryJson = {
@@ -126,34 +135,68 @@ describe('the memory process with no entry for an invocation', () => {
   })
 })
 
-describe('the memory process with a generated attached run', () => {
-  let replayed: { readonly outcome: AttachOutcome; readonly stdout: MemoryCollectorState; readonly stderr: MemoryCollectorState }
+const ATTACHED: AttachedInvocation = {
+  program: { package: 'sh', version: '1.0.0' },
+  location: 'sh',
+  args: ['-c', 'printf out; printf err >&2; exit 3'],
+  cwd: '',
+  env: {},
+}
 
-  beforeAll(async () => {
-    const state = parseProcessState(JSON.parse(generated.attachRecorder.state))
-    assert(state.ok, 'the generated state is refused')
-    const created = createMemoryProcess(state.value)
-    assert(created.kind === 'process', 'the memory process state is refused')
-    const stdout = createMemoryCollector({ written: [] })
-    const stderr = createMemoryCollector({ written: [] })
-    const outcome = await created.process.attach(
-      {
+const ATTACHED_STATE = {
+  entries: [
+    {
+      invocation: {
         program: { package: 'sh', version: '1.0.0' },
-        location: 'sh',
         args: ['-c', 'printf out; printf err >&2; exit 3'],
         cwd: '',
         env: {},
       },
-      { stdin: { kind: 'shared' }, stdout: { kind: 'given', collector: stdout }, stderr: { kind: 'given', collector: stderr } },
-    )
-    replayed = { outcome, stdout: stdout.state(), stderr: stderr.state() }
+      attached: { kind: 'exited', exitCode: 3, stdout: 'b3V0', stderr: 'ZXJy' },
+    },
+  ],
+}
+
+describe('the memory process with a recorded attached run', () => {
+  let memory: MemoryProcess
+  let stdout: MemoryCollector
+  let stderr: MemoryCollector
+
+  beforeEach(() => {
+    const state = parseProcessState(ATTACHED_STATE)
+    assert(state.ok, 'the state with an attached run is refused')
+    const created = createMemoryProcess(state.value)
+    assert(created.kind === 'process', 'the memory process state is refused')
+    memory = created.process
+    stdout = createMemoryCollector({ written: [] })
+    stderr = createMemoryCollector({ written: [] })
   })
 
-  it("the memory adapter replays a generated attached run's stdout and stderr into the given collectors and returns its ending", () => {
-    expect(replayed).toStrictEqual({
-      outcome: { kind: 'exited', exitCode: 3 },
-      stdout: { written: ['b3V0'] },
-      stderr: { written: ['ZXJy'] },
+  it('the memory adapter returns the ending of a recorded attached run', async () => {
+    expect(
+      await memory.attach(ATTACHED, {
+        stdin: { kind: 'shared' },
+        stdout: { kind: 'given', collector: stdout },
+        stderr: { kind: 'given', collector: stderr },
+      }),
+    ).toStrictEqual({ kind: 'exited', exitCode: 3 })
+  })
+
+  describe('after the run is attached', () => {
+    beforeEach(async () => {
+      await memory.attach(ATTACHED, {
+        stdin: { kind: 'shared' },
+        stdout: { kind: 'given', collector: stdout },
+        stderr: { kind: 'given', collector: stderr },
+      })
+    })
+
+    it("the memory adapter replays the run's stdout into the given collector", () => {
+      expect(stdout.state()).toStrictEqual({ written: ['b3V0'] })
+    })
+
+    it("the memory adapter replays the run's stderr into the given collector", () => {
+      expect(stderr.state()).toStrictEqual({ written: ['ZXJy'] })
     })
   })
 })

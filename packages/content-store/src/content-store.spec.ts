@@ -1,5 +1,5 @@
 import type { Tree } from '@ai-swfactory-oss/files'
-import { treeDigest, treeToJson } from '@ai-swfactory-oss/files/generate'
+import { treeDigest } from '@ai-swfactory-oss/files/generate'
 import { createMemoryFiles, type MemoryFiles } from '@ai-swfactory-oss/files/memory'
 import { assert, beforeAll, describe, expect, it } from 'vitest'
 
@@ -123,27 +123,30 @@ describe('the files after a refused put', () => {
 })
 
 describe('a tree with content after its put', () => {
-  let tree: Tree
+  let store: ContentStore
+  let digest: string
 
   beforeAll(async () => {
     const created = createMemoryFiles({ entries: [] })
     assert(created.kind === 'files', 'the initial tree is refused')
-    const store = createContentStoreSdk({ root: 'store' }, { files: created.files })
-    assert(!('kind' in store), 'expected a content store')
+    const opened = createContentStoreSdk({ root: 'store' }, { files: created.files })
+    assert(!('kind' in opened), 'expected a content store')
+    store = opened
     await store.put(TREE)
-    const got = await store.get(await treeDigest(TREE))
-    assert(got.kind === 'tree', 'the tree is missing at its digest')
-    tree = got.tree
+    digest = await treeDigest(TREE)
   })
 
-  it('gets back the tree it put, by its digest', () => {
-    expect(treeToJson(tree)).toEqual({
-      entries: [
-        { path: 'bin/run', kind: 'file', content: 'IyE=', executable: true, links: 1 },
-        { path: 'empty', kind: 'directory' },
-        { path: 'link', kind: 'symlink', target: 'src/a.ts' },
-        { path: 'src/a.ts', kind: 'file', content: 'YQ==', executable: false, links: 1 },
-      ],
+  it('gets back the tree it put, by its digest', async () => {
+    expect(await store.get(digest)).toStrictEqual({
+      kind: 'tree',
+      tree: {
+        entries: [
+          { path: 'bin/run', kind: 'file', content: new Uint8Array([35, 33]), executable: true, links: 1 },
+          { path: 'empty', kind: 'directory' },
+          { path: 'link', kind: 'symlink', target: 'src/a.ts' },
+          { path: 'src/a.ts', kind: 'file', content: new Uint8Array([97]), executable: false, links: 1 },
+        ],
+      },
     })
   })
 })

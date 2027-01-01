@@ -1,7 +1,8 @@
 import { listedTree, parentsOf } from '../paths'
 import type { Change, FileEntry, KnownChangeFailure, Selection, Snapshot, Tree, TreeEntry } from '../types'
-import { changedPath, isWithin } from './path'
+import { changedPath } from './path'
 import { selectionMatcher } from './selection'
+import { isWithin } from './within'
 
 interface StoredFile {
   readonly path: string

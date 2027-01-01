@@ -40,16 +40,34 @@ describe('encodeBase64 at every length that pads differently', () => {
   })
 })
 
-it.each([
-  ['a length that is not a multiple of four', 'Zm9', 3],
-  ['a character outside the alphabet', 'Zm9-', 4],
-  ['the url-safe alphabet', '-_8=', 4],
-  ['padding before the end', 'Zg==Zm8=', 8],
-  ['three padding characters', 'Z===', 4],
-  ['whitespace', 'Zm9v\n', 5],
-  ['bits a canonical encoding leaves zero', 'Zh==', 4],
-])('text that is not padded base64 decodes to the whole invalid-base64 err with its length: %s', (_, text, length) => {
-  expect(decodeBase64(text)).toEqual({ ok: false, error: { kind: 'invalid-base64', length } })
+describe('decodeBase64 answers text that is not padded base64 with the whole invalid-base64 err and its length', () => {
+  it('refuses a length that is not a multiple of four', () => {
+    expect(decodeBase64('Zm9')).toStrictEqual({ ok: false, error: { kind: 'invalid-base64', length: 3 } })
+  })
+
+  it('refuses a character outside the alphabet', () => {
+    expect(decodeBase64('Zm9-')).toStrictEqual({ ok: false, error: { kind: 'invalid-base64', length: 4 } })
+  })
+
+  it('refuses the url-safe alphabet', () => {
+    expect(decodeBase64('-_8=')).toStrictEqual({ ok: false, error: { kind: 'invalid-base64', length: 4 } })
+  })
+
+  it('refuses padding before the end', () => {
+    expect(decodeBase64('Zg==Zm8=')).toStrictEqual({ ok: false, error: { kind: 'invalid-base64', length: 8 } })
+  })
+
+  it('refuses three padding characters', () => {
+    expect(decodeBase64('Z===')).toStrictEqual({ ok: false, error: { kind: 'invalid-base64', length: 4 } })
+  })
+
+  it('refuses whitespace', () => {
+    expect(decodeBase64('Zm9v\n')).toStrictEqual({ ok: false, error: { kind: 'invalid-base64', length: 5 } })
+  })
+
+  it('refuses bits that a canonical encoding leaves zero', () => {
+    expect(decodeBase64('Zh==')).toStrictEqual({ ok: false, error: { kind: 'invalid-base64', length: 4 } })
+  })
 })
 
 const EVERY_BYTE_TEXT =

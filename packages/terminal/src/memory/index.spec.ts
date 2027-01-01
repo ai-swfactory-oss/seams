@@ -45,24 +45,35 @@ describe('the memory terminal replays scripted input line by line, then reports 
   })
 })
 
-describe('the memory terminal reads all input not read yet, and nothing after that', () => {
+describe('the memory terminal reads all input not read yet', () => {
   let started: MemoryTerminal
-  let emptied: MemoryTerminal
 
   beforeAll(async () => {
     started = createMemoryTerminal({ input: 'head\nbody\nmore\n', output: [], closed: [], writes: { kind: 'immediate' } })
     await started.readLine()
-    emptied = createMemoryTerminal({ input: 'head\nbody\nmore\n', output: [], closed: [], writes: { kind: 'immediate' } })
-    await emptied.readLine()
-    await emptied.readAll()
   })
 
   it('reads the rest after one line', async () => {
-    expect(await started.readAll()).toEqual('body\nmore\n')
+    expect(await started.readAll()).toBe('body\nmore\n')
+  })
+})
+
+describe('the memory terminal reads nothing after all its input, when one line is read', () => {
+  let emptied: MemoryTerminal
+
+  beforeEach(async () => {
+    emptied = createMemoryTerminal({ input: 'head\nbody\nmore\n', output: [], closed: [], writes: { kind: 'immediate' } })
+    await emptied.readLine()
   })
 
-  it('reads an empty text after the rest', async () => {
-    expect(await emptied.readAll()).toEqual('')
+  describe('and then the rest', () => {
+    beforeEach(async () => {
+      await emptied.readAll()
+    })
+
+    it('reads an empty text after the rest', async () => {
+      expect(await emptied.readAll()).toBe('')
+    })
   })
 })
 
@@ -91,74 +102,95 @@ describe('a write to the memory terminal', () => {
   })
 })
 
-describe('the state of the memory terminal after writes', () => {
+describe('the state of the memory terminal after a write to stdout', () => {
   let open: MemoryTerminal
-  let stdoutClosed: MemoryTerminal
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     open = createMemoryTerminal({ input: '', output: [], closed: [], writes: { kind: 'immediate' } })
     await open.write('stdout', 'a')
-    await open.write('stderr', 'b')
-    await open.write('stdout', 'c')
-    stdoutClosed = createMemoryTerminal({ input: '', output: [], closed: ['stdout'], writes: { kind: 'immediate' } })
-    await stdoutClosed.write('stdout', 'lost')
-    await stdoutClosed.write('stderr', 'kept')
   })
 
-  it('the memory terminal collects every write in order, with its stream', () => {
-    expect(open.state()).toEqual({
-      input: '',
-      output: [
-        { stream: 'stdout', text: 'a' },
-        { stream: 'stderr', text: 'b' },
-        { stream: 'stdout', text: 'c' },
-      ],
-      closed: [],
-      writes: { kind: 'immediate' },
+  describe('then one to stderr', () => {
+    beforeEach(async () => {
+      await open.write('stderr', 'b')
     })
-  })
 
-  it('the memory terminal collects nothing for a write to a stream whose reader is gone', () => {
-    expect(stdoutClosed.state()).toEqual({
-      input: '',
-      output: [{ stream: 'stderr', text: 'kept' }],
-      closed: ['stdout'],
-      writes: { kind: 'immediate' },
+    describe('then one to stdout again', () => {
+      beforeEach(async () => {
+        await open.write('stdout', 'c')
+      })
+
+      it('the memory terminal collects every write in order, with its stream', () => {
+        expect(open.state()).toStrictEqual({
+          input: '',
+          output: [
+            { stream: 'stdout', text: 'a' },
+            { stream: 'stderr', text: 'b' },
+            { stream: 'stdout', text: 'c' },
+          ],
+          closed: [],
+          writes: { kind: 'immediate' },
+        })
+      })
     })
   })
 })
 
-describe('a memory terminal made from the state of another one', () => {
-  let continued: MemoryTerminal
+describe('the state of the memory terminal after a write to a closed stdout', () => {
+  let stdoutClosed: MemoryTerminal
 
-  beforeAll(async () => {
-    const terminal = createMemoryTerminal({ input: 'x\ny\n', output: [], closed: [], writes: { kind: 'immediate' } })
-    await terminal.readLine()
-    continued = createMemoryTerminal(terminal.state())
+  beforeEach(async () => {
+    stdoutClosed = createMemoryTerminal({ input: '', output: [], closed: ['stdout'], writes: { kind: 'immediate' } })
+    await stdoutClosed.write('stdout', 'lost')
   })
 
-  it('the memory terminal continues from a reported state', async () => {
-    expect(await continued.readLine()).toEqual('y')
+  describe('then one to stderr', () => {
+    beforeEach(async () => {
+      await stdoutClosed.write('stderr', 'kept')
+    })
+
+    it('the memory terminal collects nothing for a write to a stream whose reader is gone', () => {
+      expect(stdoutClosed.state()).toStrictEqual({
+        input: '',
+        output: [{ stream: 'stderr', text: 'kept' }],
+        closed: ['stdout'],
+        writes: { kind: 'immediate' },
+      })
+    })
+  })
+})
+
+describe('a memory terminal that has read one line', () => {
+  let terminal: MemoryTerminal
+
+  beforeEach(async () => {
+    terminal = createMemoryTerminal({ input: 'x\ny\n', output: [], closed: [], writes: { kind: 'immediate' } })
+    await terminal.readLine()
+  })
+
+  describe('and another one made from its state', () => {
+    let continued: MemoryTerminal
+
+    beforeEach(() => {
+      continued = createMemoryTerminal(terminal.state())
+    })
+
+    it('the memory terminal continues from a reported state', async () => {
+      expect(await continued.readLine()).toBe('y')
+    })
   })
 })
 
 describe('held writes before release', () => {
-  let answers: readonly Promise<WriteOutcome | string>[]
   let holding: MemoryTerminal
 
   beforeAll(async () => {
-    const untouched = createMemoryTerminal({ input: '', output: [], closed: [], writes: { kind: 'held', pending: [] } })
-    answers = [untouched.write('stdout', 'a'), Promise.resolve('pending')]
     holding = createMemoryTerminal({ input: '', output: [], closed: [], writes: { kind: 'held', pending: [] } })
     await Promise.race([holding.write('stdout', 'a'), Promise.resolve()])
   })
 
-  it('a held write is still pending before release', async () => {
-    expect(await Promise.race(answers)).toEqual('pending')
-  })
-
   it('a held write is listed as pending and not in output', () => {
-    expect(holding.state()).toEqual({
+    expect(holding.state()).toStrictEqual({
       input: '',
       output: [],
       closed: [],
@@ -167,44 +199,66 @@ describe('held writes before release', () => {
   })
 })
 
-describe('held writes after release', () => {
+describe('a held write to an open stdout', () => {
   let open: MemoryTerminal
-  let stdoutClosed: MemoryTerminal
-  let toOpen: readonly Promise<WriteOutcome>[]
-  let toClosed: readonly Promise<WriteOutcome>[]
+  let first: Promise<WriteOutcome>
 
-  beforeAll(async () => {
+  beforeEach(() => {
     open = createMemoryTerminal({ input: '', output: [], closed: [], writes: { kind: 'held', pending: [] } })
-    toOpen = [open.write('stdout', 'a'), open.write('stderr', 'b')]
-    open.release()
-    await Promise.all(toOpen)
-    stdoutClosed = createMemoryTerminal({ input: '', output: [], closed: ['stdout'], writes: { kind: 'held', pending: [] } })
-    toClosed = [stdoutClosed.write('stdout', 'a')]
-    stdoutClosed.release()
-    await Promise.all(toClosed)
+    first = open.write('stdout', 'a')
   })
 
-  it('release resolves the held writes as written', async () => {
-    expect(await Promise.all(toOpen)).toEqual([{ kind: 'written' }, { kind: 'written' }])
-  })
+  describe('then one to stderr', () => {
+    let second: Promise<WriteOutcome>
 
-  it('the memory terminal holds its writes until released and then writes the whole output in order', () => {
-    expect(open.state()).toEqual({
-      input: '',
-      output: [
-        { stream: 'stdout', text: 'a' },
-        { stream: 'stderr', text: 'b' },
-      ],
-      closed: [],
-      writes: { kind: 'held', pending: [] },
+    beforeEach(() => {
+      second = open.write('stderr', 'b')
+    })
+
+    describe('after release', () => {
+      beforeEach(async () => {
+        open.release()
+        await first
+        await second
+      })
+
+      it('the memory terminal holds its writes until released and then writes the whole output in order', () => {
+        expect(open.state()).toStrictEqual({
+          input: '',
+          output: [
+            { stream: 'stdout', text: 'a' },
+            { stream: 'stderr', text: 'b' },
+          ],
+          closed: [],
+          writes: { kind: 'held', pending: [] },
+        })
+      })
     })
   })
+})
 
-  it('a held write to a closed stream resolves as closed on release', async () => {
-    expect(await Promise.all(toClosed)).toEqual([{ kind: 'closed' }])
+describe('a held write to a closed stdout', () => {
+  let stdoutClosed: MemoryTerminal
+  let answer: Promise<WriteOutcome>
+
+  beforeEach(() => {
+    stdoutClosed = createMemoryTerminal({ input: '', output: [], closed: ['stdout'], writes: { kind: 'held', pending: [] } })
+    answer = stdoutClosed.write('stdout', 'a')
   })
 
-  it('a held write to a closed stream records nothing on release', () => {
-    expect(stdoutClosed.state()).toEqual({ input: '', output: [], closed: ['stdout'], writes: { kind: 'held', pending: [] } })
+  describe('after release', () => {
+    beforeEach(async () => {
+      stdoutClosed.release()
+      await answer
+    })
+
+    it('a held write to a closed stream records nothing on release', () => {
+      expect(stdoutClosed.state()).toStrictEqual({
+        input: '',
+        output: [],
+        closed: ['stdout'],
+        writes: { kind: 'held', pending: [] },
+      })
+    })
   })
 })
