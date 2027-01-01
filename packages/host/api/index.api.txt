@@ -1,5 +1,5 @@
 HostArch: type HostArch = 'arm64' | 'x64' | 'arm' | 'ia32' | 'loong64' | 'ppc64' | 'riscv64' | 's390x';
-HostFacts: interface HostFacts { readonly env: Readonly<Record<string, string>>; readonly os: HostOs; readonly arch: HostArch; readonly home: string; readonly tty: HostTty; readonly timeZone: string; readonly locale: string; }
+HostFacts: interface HostFacts { readonly env: Readonly<Record<string, string>>; readonly os: HostOs; readonly arch: HostArch; readonly home: string; readonly tty: HostTty; readonly timeZone: string; readonly locale: string; readonly cwd: string; readonly tmpdir: string; readonly pid: number; readonly argv: readonly string[]; readonly execArgv: readonly string[]; }
 HostOs: type HostOs = 'darwin' | 'linux' | 'win32' | 'freebsd' | 'openbsd' | 'netbsd' | 'sunos' | 'aix' | 'android';
 HostTty: interface HostTty { readonly stdin: boolean; readonly stdout: boolean; readonly stderr: boolean; readonly columns: number | undefined; }
 userCacheBase: const userCacheBase: (facts: HostFacts) => string

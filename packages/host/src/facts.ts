@@ -20,4 +20,11 @@ export interface HostFacts {
   readonly timeZone: string
 
   readonly locale: string
+
+  readonly cwd: string
+  readonly tmpdir: string
+
+  readonly pid: number
+  readonly argv: readonly string[]
+  readonly execArgv: readonly string[]
 }

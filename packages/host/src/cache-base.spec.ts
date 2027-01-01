@@ -11,6 +11,11 @@ const FACTS: HostFacts = {
   tty: { stdin: false, stdout: false, stderr: false, columns: undefined },
   timeZone: 'UTC',
   locale: 'en-US',
+  cwd: '/work',
+  tmpdir: '/tmp',
+  pid: 1,
+  argv: [],
+  execArgv: [],
 }
 
 describe('userCacheBase', () => {
