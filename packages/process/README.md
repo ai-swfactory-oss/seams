@@ -97,17 +97,21 @@ The memory adapter's `attach` writes the recorded bytes to the given collectors 
 - `createNodeOwnProcess()`, from `@ai-swfactory-oss/process/node`, is the real adapter.
   - `setExitCode` sets `process.exitCode`. It does not end the process, which still ends on its own once its work is done. The last code set is the one reported.
   - `end` ends the process with the given code, also when a timer or a socket is still open. Output that the process has already written is delivered first. It returns only when the process could not be ended, with `end-failed` and a message. `endOwnProcessAs` does the same.
-  - `receiveInterrupt` waits for the next SIGINT or SIGTERM and returns `{ kind: 'received', signal }`. While it waits, the signal does not end the process.
-    - One Ctrl-C can arrive as two SIGINTs, for example on macOS when a package manager started the program. So the answer comes 50 ms after the first signal, and every signal in between belongs to the same interrupt. If one of them is SIGTERM, the answer is SIGTERM.
-    - Once it has answered, it no longer listens, so a second signal ends the process unless something else listens for it. To receive another signal, call it again at once.
+  - `receiveInterrupt` waits for the next SIGINT or SIGTERM and returns `{ kind: 'received', signal }` at once. While it waits, the signal does not end the process.
+    - One Ctrl-C can arrive as two SIGINTs, for example on macOS when a package manager started the program. So the call absorbs repeats of the same signal until 50 ms after the first one. A second Ctrl-C in that time is absorbed too.
+    - The other signal is a signal of its own: a SIGTERM after a SIGINT answers a new call that is waiting, and otherwise ends the process unless something else listens for it. This also holds when both arrive together. The call then sends the second one to the process again, so another listener of your program for that signal hears it twice.
+    - Once the 50 ms are over, the signal it answered with also ends the process again, unless something listens for it.
+    - To receive another signal, call it again. A new call made within the 50 ms can be answered by a repeat of the same Ctrl-C. If a second signal means something different to your program, ignore what it gets in that time.
+    - If your program cleans up after the answer, call `receiveInterrupt` again at once and ignore the signals of the first 50 ms. Otherwise whatever started it can end it during the clean-up: `pnpm exec` sends its program a SIGTERM right after a Ctrl-C.
     - A repeat that arrives later than those 50 ms, for example on a very busy computer, counts as a new signal. If the program is not waiting again by then, it ends the process.
-    - A call that has received nothing does not keep the process running. After a signal the process keeps running until the call has answered. A program that calls `end` before that ends at once with its own code, without having heard of the signal.
+    - Neither a waiting call nor the absorbing keeps the process running.
     - `receive-failed`, with a message, means that the process could not listen.
   - `endBySignal` ends the process by the given signal, so a shell reports 130 for SIGINT and 143 for SIGTERM. Like `end`, it first delivers output already written, and it returns only when the process could not be ended, with `end-failed` and a message. It removes every listener for that signal, also that of a waiting `receiveInterrupt`.
 - While `attach` runs a program, a waiting `receiveInterrupt` gets the signals too. Do not call it if the program alone should handle Ctrl-C.
 - `createMemoryOwnProcess({ exitCodes: [], endCodes: [], endSignals: [], endFailed, interrupts: [] })`, from `@ai-swfactory-oss/process/memory`, ends nothing.
   - It records the codes given to `setExitCode` in `state().exitCodes`, those given to `end` in `state().endCodes` and the signals given to `endBySignal` in `state().endSignals`, in call order. `end` and `endBySignal` return the `endFailed` of the state.
-  - Each `receiveInterrupt` takes the first signal out of `interrupts` and returns it. With none left it waits and never answers.
+  - Each `receiveInterrupt` takes the first signal out of `interrupts` and returns it. With none left it waits for `interrupt`.
+  - `interrupt(signal)` belongs to the memory adapter only. It answers every waiting `receiveInterrupt` with that signal and returns `{ kind: 'answered' }`. With no call waiting it returns `{ kind: 'none-waiting' }` and changes nothing: the signal is not kept for a later call.
 
 ## Licence
 

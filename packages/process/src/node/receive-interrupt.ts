@@ -1,4 +1,4 @@
-import { setTimeout } from 'node:timers'
+import { setImmediate, setTimeout } from 'node:timers'
 
 import { fromThrowing } from '../domain/result'
 import type { InterruptOutcome, InterruptSignal } from '../types'
@@ -10,37 +10,65 @@ const receiveFailedBy = (caught: unknown): InterruptOutcome => {
   return { kind: 'receive-failed', message: 'listening for a signal failed with a value that is not an Error' }
 }
 
-const signalOf = (arrived: readonly InterruptSignal[]): InterruptSignal => (arrived.includes('SIGTERM') ? 'SIGTERM' : 'SIGINT')
+const afterThisRound = (stop: () => void): void => {
+  const queued = fromThrowing((): void => {
+    setImmediate(stop)
+  }, receiveFailedBy)
+  if (!queued.ok) stop()
+}
+
+const afterTheRepeats = (stop: () => void): void => {
+  const timed = fromThrowing((): void => {
+    setTimeout(stop, SAME_INTERRUPT_MS).unref()
+  }, receiveFailedBy)
+  if (!timed.ok) stop()
+}
+
+const sendAgain = (signal: InterruptSignal): void => {
+  fromThrowing((): void => {
+    process.kill(process.pid, signal)
+  }, receiveFailedBy)
+}
 
 export const receiveInterrupt = (): Promise<InterruptOutcome> =>
   new Promise(resolve => {
-    const arrived: InterruptSignal[] = []
-    const answer = (outcome: InterruptOutcome): void => {
-      const stopped = fromThrowing((): void => {
-        process.off('SIGINT', onInterrupt)
-        process.off('SIGTERM', onTerminate)
+    let first: InterruptSignal | 'none' = 'none'
+    const stopListeningFor = (signal: InterruptSignal): void => {
+      fromThrowing((): void => {
+        process.off(signal, listeners[signal])
       }, receiveFailedBy)
-      resolve(stopped.ok ? outcome : stopped.error)
     }
-    const receive = (signal: InterruptSignal): void => {
-      arrived.push(signal)
-      if (arrived.length > 1) return
-      const timed = fromThrowing((): void => {
-        setTimeout(() => {
-          answer({ kind: 'received', signal: signalOf(arrived) })
-        }, SAME_INTERRUPT_MS)
-      }, receiveFailedBy)
-      if (!timed.ok) answer(timed.error)
+    const receive = (signal: InterruptSignal, other: InterruptSignal): void => {
+      if (first === signal) return
+      if (first === other) {
+        stopListeningFor(signal)
+        sendAgain(signal)
+        return
+      }
+      first = signal
+      resolve({ kind: 'received', signal })
+      afterThisRound(() => {
+        stopListeningFor(other)
+      })
+      afterTheRepeats(() => {
+        stopListeningFor(signal)
+      })
     }
-    const onInterrupt = (): void => {
-      receive('SIGINT')
-    }
-    const onTerminate = (): void => {
-      receive('SIGTERM')
+    const listeners: Readonly<Record<InterruptSignal, () => void>> = {
+      SIGINT: () => {
+        receive('SIGINT', 'SIGTERM')
+      },
+      SIGTERM: () => {
+        receive('SIGTERM', 'SIGINT')
+      },
     }
     const listening = fromThrowing((): void => {
-      process.on('SIGINT', onInterrupt)
-      process.on('SIGTERM', onTerminate)
+      process.on('SIGINT', listeners.SIGINT)
+      process.on('SIGTERM', listeners.SIGTERM)
     }, receiveFailedBy)
-    if (!listening.ok) answer(listening.error)
+    if (!listening.ok) {
+      stopListeningFor('SIGINT')
+      stopListeningFor('SIGTERM')
+      resolve(listening.error)
+    }
   })

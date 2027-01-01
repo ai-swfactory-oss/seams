@@ -81,3 +81,28 @@ describe('a memory own process ended by a signal', () => {
     })
   })
 })
+
+describe('a memory own process interrupted while no call waits', () => {
+  let idle: MemoryOwnProcess
+  let passed: MemoryOwnProcess
+
+  beforeAll(() => {
+    idle = createMemoryOwnProcess({ ...UNTOUCHED, interrupts: ['SIGTERM'] })
+    passed = createMemoryOwnProcess({ ...UNTOUCHED, interrupts: ['SIGTERM'] })
+    passed.interrupt('SIGINT')
+  })
+
+  it('interrupting a memory own process while no call waits returns that none was waiting', () => {
+    expect(idle.interrupt('SIGINT')).toStrictEqual({ kind: 'none-waiting' })
+  })
+
+  it('interrupting a memory own process while no call waits leaves its state as it was', () => {
+    expect(passed.state()).toStrictEqual({
+      exitCodes: [],
+      endCodes: [],
+      endSignals: [],
+      endFailed: { kind: 'end-failed', message: 'this process still runs' },
+      interrupts: ['SIGTERM'],
+    })
+  })
+})

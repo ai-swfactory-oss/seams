@@ -34,7 +34,7 @@ import type {
 } from '../types'
 
 export { createMemoryCollector, type MemoryCollector, type MemoryCollectorState } from './collector'
-export { createMemoryOwnProcess, type MemoryOwnProcess } from './own-process'
+export { createMemoryOwnProcess, type InterruptDelivery, type MemoryOwnProcess } from './own-process'
 
 export interface DuplicateInvocation {
   readonly kind: 'duplicate-invocation'
