@@ -19,10 +19,13 @@ const isDuration = (duration: number): duration is Duration => Number.isFinite(d
 export const parseDuration = (duration: number): Result<Duration, InvalidDuration> =>
   isDuration(duration) ? ok(duration) : err({ kind: 'invalid-duration', duration })
 
+export type WaitOutcome = { readonly kind: 'elapsed' } | { readonly kind: 'aborted' }
+
 export interface Clock {
   readonly now: () => Instant
   readonly monotonic: () => MonotonicTime
   readonly wait: (duration: Duration) => Promise<void>
+  readonly abortableWait: (duration: Duration, options: { readonly signal: AbortSignal }) => Promise<WaitOutcome>
 }
 
 export interface ClockState {

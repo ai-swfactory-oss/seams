@@ -1,2 +1,2 @@
-MemoryClock: interface MemoryClock extends Clock { readonly state: () => ClockState; }
+MemoryClock: interface MemoryClock extends Clock { readonly state: () => ClockState; readonly advance: (duration: Duration) => ClockState; }
 createMemoryClock: const createMemoryClock: (initial: ClockState) => MemoryClock

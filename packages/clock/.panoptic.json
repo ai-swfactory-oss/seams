@@ -5,6 +5,7 @@
       "hostModules": [],
       "hostGlobals": [
         "Date.now",
+        "clearTimeout",
         "performance.now",
         "setTimeout"
       ]
