@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 
-import { createGlobMatcher } from './glob'
+import { createGlobFolderMatcher, createGlobMatcher } from './glob'
 
 describe('the matcher of a glob', () => {
   let star: (path: string) => boolean
@@ -102,5 +102,47 @@ describe('the matcher of a glob', () => {
     ['a.txt', false],
   ])('an unescaped glob character still works beside an escaped one: %s', (path, expected) => {
     expect(besideEscaped(path)).toBe(expected)
+  })
+})
+
+describe('the folder matcher of a glob', () => {
+  let oneSegment: (folder: string) => boolean
+  let underSource: (folder: string) => boolean
+  let anywhere: (folder: string) => boolean
+  let braces: (folder: string) => boolean
+
+  beforeAll(() => {
+    oneSegment = createGlobFolderMatcher('package.json')
+    underSource = createGlobFolderMatcher('src/*/index.ts')
+    anywhere = createGlobFolderMatcher('src/**/*.ts')
+    braces = createGlobFolderMatcher('{lib,bin}/run')
+  })
+
+  it('a glob of one segment can match nothing below a folder', () => {
+    expect(oneSegment('node_modules')).toBe(false)
+  })
+
+  it('a glob of one segment can match nothing below a folder of that name', () => {
+    expect(oneSegment('package.json')).toBe(false)
+  })
+
+  it('a glob can match below a folder that its first segments match', () => {
+    expect(underSource('src/domain')).toBe(true)
+  })
+
+  it('a glob can match nothing below a folder that its first segments do not match', () => {
+    expect(underSource('tests/domain')).toBe(false)
+  })
+
+  it('a glob can match nothing below a folder as deep as the glob itself', () => {
+    expect(underSource('src/domain/index.ts')).toBe(false)
+  })
+
+  it('a glob with ** can match below every folder from there on', () => {
+    expect(anywhere('src/a/b/c')).toBe(true)
+  })
+
+  it('a glob can match below a folder that either alternative of a brace group matches', () => {
+    expect(braces('bin')).toBe(true)
   })
 })

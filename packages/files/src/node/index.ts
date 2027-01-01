@@ -21,7 +21,7 @@ import { createInterface, type Interface } from 'node:readline'
 import { APPLIED, applyInOrder, type StepOutcome } from '../domain/apply'
 import { changedPath } from '../domain/path'
 import { NO_LINES } from '../domain/pipe-readers'
-import { selectionMatcher } from '../domain/selection'
+import { type SelectedRoot, selectionMatcher } from '../domain/selection'
 import { isWithin } from '../domain/within'
 import { joinPath, listedTree, parentsOf } from '../paths'
 import { err, fromThrowing, ok, type Result } from '../result'
@@ -441,13 +441,13 @@ const nodeFilesOf = (root: string): Files => {
     return onDisk(path, absolute => readFile(absolute))
   }
 
-  const entryInto = async (path: string, selects: (path: string) => boolean, into: TreeEntry[]): Promise<Walked> => {
+  const entryInto = async (path: string, selected: SelectedRoot, into: TreeEntry[]): Promise<Walked> => {
     const found = await look(path)
     if (!found.ok) return found.error.failure
     const seen = found.value
     if (seen.directory) {
       into.push({ path, kind: 'directory' })
-      return walk(path, selects, into)
+      return selected.selects(path) || selected.reaches(path) ? walk(path, selected, into) : WALKED
     }
     if (seen.symlink) {
       const target = await onDisk(path, absolute => readlink(absolute))
@@ -456,17 +456,17 @@ const nodeFilesOf = (root: string): Files => {
       return WALKED
     }
     if (!seen.file) return WALKED
-    const content = await fileContent(path, selects(path))
+    const content = await fileContent(path, selected.selects(path))
     if (!content.ok) return content.error.failure
     into.push({ path, kind: 'file', content: new Uint8Array(content.value), executable: seen.executable, links: seen.links })
     return WALKED
   }
 
-  const walk = async (directory: string, selects: (path: string) => boolean, into: TreeEntry[]): Promise<Walked> => {
+  const walk = async (directory: string, selected: SelectedRoot, into: TreeEntry[]): Promise<Walked> => {
     const names = await onDisk(directory, absolute => readdir(absolute))
     if (!names.ok) return names.error.failure
     for (const name of names.value) {
-      const entered = await entryInto(joinPath(directory, name), selects, into)
+      const entered = await entryInto(joinPath(directory, name), selected, into)
       if (entered.kind === 'failed') return entered
     }
     return WALKED
@@ -482,7 +482,7 @@ const nodeFilesOf = (root: string): Files => {
     if (found.kind === 'failed') return found
     if (!isDirectory(found)) return EMPTY
     const entries: TreeEntry[] = []
-    const walked = await walk(start, selects, entries)
+    const walked = await walk(start, selected.value, entries)
     return walked.kind === 'failed' ? walked : { kind: 'snapshot', tree: listedTree(entries, selects) }
   }
 

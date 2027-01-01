@@ -81,6 +81,23 @@ const segmentsMatch = (parts: readonly Part[], segments: readonly string[]): boo
   return charsMatch(part.tokens, Array.from(segment)) && segmentsMatch(rest, segments.slice(1))
 }
 
+const reachesBelow = (parts: readonly Part[], segments: readonly string[]): boolean => {
+  const [part, ...rest] = parts
+  if (part === undefined) return false
+  if (part.kind === 'segments') return true
+  const [segment] = segments
+  if (segment === undefined) return true
+  return charsMatch(part.tokens, Array.from(segment)) && reachesBelow(rest, segments.slice(1))
+}
+
+export const createGlobFolderMatcher = (pattern: string): ((folder: string) => boolean) => {
+  const alternatives = expandBraces(pattern).map(partsOf)
+  return folder => {
+    const segments = folder.split('/')
+    return alternatives.some(parts => reachesBelow(parts, segments))
+  }
+}
+
 export const createGlobMatcher = (pattern: string): ((path: string) => boolean) => {
   const alternatives = expandBraces(pattern).map(partsOf)
   return path => {
