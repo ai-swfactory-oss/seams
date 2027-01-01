@@ -42,8 +42,8 @@ NotStartedReason: type NotStartedReason = 'not-found' | 'permission-denied' | 'u
 OutputCollector: interface OutputCollector { readonly write: (chunk: Uint8Array) => Promise<CollectorAnswer>; }
 OverlayChange: type OverlayChange = Change | { readonly executable: boolean; readonly kind: 'stat'; readonly path: string; };
 OverlayChangeJson: type OverlayChangeJson = ChangeJson | { readonly executable: boolean; readonly kind: 'stat'; readonly path: string; };
-OwnProcess: interface OwnProcess { readonly setExitCode: (code: ExitCode) => void; }
-OwnProcessState: interface OwnProcessState { readonly exitCodes: readonly ExitCode[]; }
+OwnProcess: interface OwnProcess { readonly setExitCode: (code: ExitCode) => void; readonly end: (code: ExitCode) => Promise<EndFailed>; }
+OwnProcessState: interface OwnProcessState { readonly exitCodes: readonly ExitCode[]; readonly endCodes: readonly ExitCode[]; readonly endFailed: EndFailed; }
 PathProgramIdentity: interface PathProgramIdentity { readonly kind: 'path-program-identity'; readonly at: string; readonly program: ProgramIdentity; }
 Process: interface Process { readonly execute: (invocation: Invocation) => Promise<Execution>; }
 ProcessEntryJson: interface ProcessEntryJson { readonly invocation: InvocationJson; readonly execution: ExecutionJson; }

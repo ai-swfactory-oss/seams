@@ -15,17 +15,40 @@ describe('an exit code', () => {
 
 describe('exit codes given to a memory own process', () => {
   let recorded: MemoryOwnProcess
+  let ended: MemoryOwnProcess
 
-  beforeAll(() => {
+  beforeAll(async () => {
     const two = exitCodeOf(2)
     assert(two.ok, '2 is refused as an exit code')
-    recorded = createMemoryOwnProcess({ exitCodes: [] })
+    recorded = createMemoryOwnProcess({
+      exitCodes: [],
+      endCodes: [],
+      endFailed: { kind: 'end-failed', message: 'this process still runs' },
+    })
     recorded.setExitCode(two.value)
     recorded.setExitCode(EXIT_SUCCESS)
     recorded.setExitCode(EXIT_FAILURE)
+    ended = createMemoryOwnProcess({
+      exitCodes: [EXIT_SUCCESS],
+      endCodes: [],
+      endFailed: { kind: 'end-failed', message: 'this process still runs' },
+    })
+    await ended.end(EXIT_FAILURE)
   })
 
   it('the memory own process records setExitCode calls 2, 0 and 1 in that order', () => {
-    expect(recorded.state()).toStrictEqual({ exitCodes: [2, 0, 1] })
+    expect(recorded.state()).toStrictEqual({
+      exitCodes: [2, 0, 1],
+      endCodes: [],
+      endFailed: { kind: 'end-failed', message: 'this process still runs' },
+    })
+  })
+
+  it('ending a memory own process records the code in its state and leaves the exit codes as they were', () => {
+    expect(ended.state()).toStrictEqual({
+      exitCodes: [0],
+      endCodes: [1],
+      endFailed: { kind: 'end-failed', message: 'this process still runs' },
+    })
   })
 })

@@ -89,13 +89,15 @@ These entries stand in the same `entries` as those of `execute`. A state may hol
 
 The memory adapter's `attach` writes the recorded bytes to the given collectors and returns the recorded outcome, also when a collector answers `closed` or `failed`. It writes nothing for a shared stream and reads no stdin. An invocation that is not recorded is answered with `unknown-attached-invocation`. `createMemoryCollector({ written: [] })`, from `@ai-swfactory-oss/process/memory`, is a collector that keeps what it receives: `state().written` holds one base64 text per write, in call order.
 
-## The calling process's own exit code
+## The calling process's own exit code and end
 
-`OwnProcess` is a separate port for the process that is running, with one operation: `setExitCode(code)`. `Process` only runs other programs.
+`OwnProcess` is a separate port for the process that is running, with two operations: `setExitCode(code)` and `end(code)`. `Process` only runs other programs.
 
 - An `ExitCode` is an integer from 0 to 255. `EXIT_SUCCESS` is 0 and `EXIT_FAILURE` is 1. `exitCodeOf(value)` returns a `Result`: any such code as its value, or the error `invalid-exit-code` with the refused number.
-- `createNodeOwnProcess()`, from `@ai-swfactory-oss/process/node`, sets `process.exitCode`. It never ends the process, which still ends on its own once its work is done. The last code set is the one reported.
-- `createMemoryOwnProcess({ exitCodes: [] })`, from `@ai-swfactory-oss/process/memory`, records every code in `state().exitCodes`, in call order.
+- `createNodeOwnProcess()`, from `@ai-swfactory-oss/process/node`, is the real adapter.
+  - `setExitCode` sets `process.exitCode`. It does not end the process, which still ends on its own once its work is done. The last code set is the one reported.
+  - `end` ends the process with the given code, also when a timer or a socket is still open. Output that the process has already written is delivered first. It returns only when the process could not be ended, with `end-failed` and a message. `endOwnProcessAs` does the same.
+- `createMemoryOwnProcess({ exitCodes: [], endCodes: [], endFailed })`, from `@ai-swfactory-oss/process/memory`, ends nothing. It records the codes given to `setExitCode` in `state().exitCodes` and those given to `end` in `state().endCodes`, in call order. `end` returns the `endFailed` of the state.
 
 ## Licence
 

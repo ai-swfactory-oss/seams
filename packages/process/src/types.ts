@@ -143,10 +143,13 @@ export interface InvalidExitCode {
 
 export interface OwnProcess {
   readonly setExitCode: (code: ExitCode) => void
+  readonly end: (code: ExitCode) => Promise<EndFailed>
 }
 
 export interface OwnProcessState {
   readonly exitCodes: readonly ExitCode[]
+  readonly endCodes: readonly ExitCode[]
+  readonly endFailed: EndFailed
 }
 
 export interface InvocationJson {
