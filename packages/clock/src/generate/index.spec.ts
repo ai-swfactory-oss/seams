@@ -9,7 +9,7 @@ describe('generateClockState', () => {
   let ports: ClockPorts
 
   beforeAll(() => {
-    ports = { clock: createMemoryClock({ now: START, monotonic: 1_000 }) }
+    ports = { clock: createMemoryClock({ now: START, monotonic: 1_000, pending: [] }) }
   })
 
   it('a generated clock state records the whole now and monotonic time of the clock', () => {

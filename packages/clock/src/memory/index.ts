@@ -1,9 +1,13 @@
 import { advance } from '../domain/duration'
 import type { Clock, ClockState, Duration, MonotonicTime, WaitOutcome } from '../index'
 
+export interface MemoryClockState extends ClockState {
+  readonly pending: readonly MonotonicTime[]
+}
+
 export interface MemoryClock extends Clock {
-  readonly state: () => ClockState
-  readonly advance: (duration: Duration) => ClockState
+  readonly state: () => MemoryClockState
+  readonly advance: (duration: Duration) => MemoryClockState
 }
 
 interface PendingWait {
@@ -11,14 +15,20 @@ interface PendingWait {
   readonly elapse: () => void
 }
 
-export const createMemoryClock = (initial: ClockState): MemoryClock => {
+export const createMemoryClock = (initial: MemoryClockState): MemoryClock => {
   let current: ClockState = { now: initial.now, monotonic: initial.monotonic }
   let pending: readonly PendingWait[] = []
-  const state = (): ClockState => ({ now: current.now, monotonic: current.monotonic })
+  let withoutCaller: readonly MonotonicTime[] = initial.pending.filter(deadline => deadline > initial.monotonic)
+  const state = (): MemoryClockState => ({
+    now: current.now,
+    monotonic: current.monotonic,
+    pending: [...withoutCaller, ...pending.map(wait => wait.deadline)].sort((one, other) => one - other),
+  })
   const move = (duration: Duration): void => {
     current = advance(current, duration)
     const reached = pending.filter(wait => wait.deadline <= current.monotonic)
     pending = pending.filter(wait => wait.deadline > current.monotonic)
+    withoutCaller = withoutCaller.filter(deadline => deadline > current.monotonic)
     for (const wait of reached.sort((one, other) => one.deadline - other.deadline)) wait.elapse()
   }
   return {
