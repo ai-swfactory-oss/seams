@@ -24,6 +24,8 @@ export type {
   ExecutionJson,
   ExecutionRefusal,
   ExitCode,
+  InterruptOutcome,
+  InterruptSignal,
   InvalidExitCode,
   InvalidOutput,
   InvalidProcessState,

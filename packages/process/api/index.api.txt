@@ -23,6 +23,8 @@ ExecutionJson: type ExecutionJson = (Ending & { readonly changes: readonly Overl
 ExecutionRefusal: type ExecutionRefusal = UnknownInvocation | RepeatedInputPath;
 ExitCode: type ExitCode = number & { readonly __brand: 'ExitCode'; };
 HostFacts: interface HostFacts { readonly os: string; readonly arch: string; readonly libc: 'glibc' | 'musl'; }
+InterruptOutcome: type InterruptOutcome = { readonly kind: 'received'; readonly signal: InterruptSignal; } | { readonly kind: 'receive-failed'; readonly message: string; };
+InterruptSignal: type InterruptSignal = 'SIGINT' | 'SIGTERM';
 InvalidExitCode: interface InvalidExitCode { readonly kind: 'invalid-exit-code'; readonly value: number; }
 InvalidOutput: interface InvalidOutput { readonly kind: 'invalid-output'; readonly stream: 'stdout' | 'stderr'; }
 InvalidProcessState: interface InvalidProcessState { readonly kind: 'invalid-process-state'; readonly at: string; }
@@ -42,8 +44,8 @@ NotStartedReason: type NotStartedReason = 'not-found' | 'permission-denied' | 'u
 OutputCollector: interface OutputCollector { readonly write: (chunk: Uint8Array) => Promise<CollectorAnswer>; }
 OverlayChange: type OverlayChange = Change | { readonly executable: boolean; readonly kind: 'stat'; readonly path: string; };
 OverlayChangeJson: type OverlayChangeJson = ChangeJson | { readonly executable: boolean; readonly kind: 'stat'; readonly path: string; };
-OwnProcess: interface OwnProcess { readonly setExitCode: (code: ExitCode) => void; readonly end: (code: ExitCode) => Promise<EndFailed>; }
-OwnProcessState: interface OwnProcessState { readonly exitCodes: readonly ExitCode[]; readonly endCodes: readonly ExitCode[]; readonly endFailed: EndFailed; }
+OwnProcess: interface OwnProcess { readonly setExitCode: (code: ExitCode) => void; readonly end: (code: ExitCode) => Promise<EndFailed>; readonly receiveInterrupt: () => Promise<InterruptOutcome>; readonly endBySignal: (signal: string) => Promise<EndFailed>; }
+OwnProcessState: interface OwnProcessState { readonly exitCodes: readonly ExitCode[]; readonly endCodes: readonly ExitCode[]; readonly endSignals: readonly string[]; readonly endFailed: EndFailed; readonly interrupts: readonly InterruptSignal[]; }
 PathProgramIdentity: interface PathProgramIdentity { readonly kind: 'path-program-identity'; readonly at: string; readonly program: ProgramIdentity; }
 Process: interface Process { readonly execute: (invocation: Invocation) => Promise<Execution>; }
 ProcessEntryJson: interface ProcessEntryJson { readonly invocation: InvocationJson; readonly execution: ExecutionJson; }

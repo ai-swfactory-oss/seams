@@ -23,7 +23,9 @@ describe('exit codes given to a memory own process', () => {
     recorded = createMemoryOwnProcess({
       exitCodes: [],
       endCodes: [],
+      endSignals: [],
       endFailed: { kind: 'end-failed', message: 'this process still runs' },
+      interrupts: [],
     })
     recorded.setExitCode(two.value)
     recorded.setExitCode(EXIT_SUCCESS)
@@ -31,7 +33,9 @@ describe('exit codes given to a memory own process', () => {
     ended = createMemoryOwnProcess({
       exitCodes: [EXIT_SUCCESS],
       endCodes: [],
+      endSignals: [],
       endFailed: { kind: 'end-failed', message: 'this process still runs' },
+      interrupts: [],
     })
     await ended.end(EXIT_FAILURE)
   })
@@ -40,7 +44,9 @@ describe('exit codes given to a memory own process', () => {
     expect(recorded.state()).toStrictEqual({
       exitCodes: [2, 0, 1],
       endCodes: [],
+      endSignals: [],
       endFailed: { kind: 'end-failed', message: 'this process still runs' },
+      interrupts: [],
     })
   })
 
@@ -48,7 +54,9 @@ describe('exit codes given to a memory own process', () => {
     expect(ended.state()).toStrictEqual({
       exitCodes: [0],
       endCodes: [1],
+      endSignals: [],
       endFailed: { kind: 'end-failed', message: 'this process still runs' },
+      interrupts: [],
     })
   })
 })

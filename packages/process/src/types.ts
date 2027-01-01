@@ -141,15 +141,25 @@ export interface InvalidExitCode {
   readonly value: number
 }
 
+export type InterruptSignal = 'SIGINT' | 'SIGTERM'
+
+export type InterruptOutcome =
+  | { readonly kind: 'received'; readonly signal: InterruptSignal }
+  | { readonly kind: 'receive-failed'; readonly message: string }
+
 export interface OwnProcess {
   readonly setExitCode: (code: ExitCode) => void
   readonly end: (code: ExitCode) => Promise<EndFailed>
+  readonly receiveInterrupt: () => Promise<InterruptOutcome>
+  readonly endBySignal: (signal: string) => Promise<EndFailed>
 }
 
 export interface OwnProcessState {
   readonly exitCodes: readonly ExitCode[]
   readonly endCodes: readonly ExitCode[]
+  readonly endSignals: readonly string[]
   readonly endFailed: EndFailed
+  readonly interrupts: readonly InterruptSignal[]
 }
 
 export interface InvocationJson {

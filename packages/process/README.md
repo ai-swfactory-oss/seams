@@ -89,15 +89,25 @@ These entries stand in the same `entries` as those of `execute`. A state may hol
 
 The memory adapter's `attach` writes the recorded bytes to the given collectors and returns the recorded outcome, also when a collector answers `closed` or `failed`. It writes nothing for a shared stream and reads no stdin. An invocation that is not recorded is answered with `unknown-attached-invocation`. `createMemoryCollector({ written: [] })`, from `@ai-swfactory-oss/process/memory`, is a collector that keeps what it receives: `state().written` holds one base64 text per write, in call order.
 
-## The calling process's own exit code and end
+## The calling process's own exit code, interrupts and end
 
-`OwnProcess` is a separate port for the process that is running, with two operations: `setExitCode(code)` and `end(code)`. `Process` only runs other programs.
+`OwnProcess` is a separate port for the process that is running, with four operations: `setExitCode(code)`, `end(code)`, `receiveInterrupt()` and `endBySignal(signal)`. `Process` only runs other programs.
 
 - An `ExitCode` is an integer from 0 to 255. `EXIT_SUCCESS` is 0 and `EXIT_FAILURE` is 1. `exitCodeOf(value)` returns a `Result`: any such code as its value, or the error `invalid-exit-code` with the refused number.
 - `createNodeOwnProcess()`, from `@ai-swfactory-oss/process/node`, is the real adapter.
   - `setExitCode` sets `process.exitCode`. It does not end the process, which still ends on its own once its work is done. The last code set is the one reported.
   - `end` ends the process with the given code, also when a timer or a socket is still open. Output that the process has already written is delivered first. It returns only when the process could not be ended, with `end-failed` and a message. `endOwnProcessAs` does the same.
-- `createMemoryOwnProcess({ exitCodes: [], endCodes: [], endFailed })`, from `@ai-swfactory-oss/process/memory`, ends nothing. It records the codes given to `setExitCode` in `state().exitCodes` and those given to `end` in `state().endCodes`, in call order. `end` returns the `endFailed` of the state.
+  - `receiveInterrupt` waits for the next SIGINT or SIGTERM and returns `{ kind: 'received', signal }`. While it waits, the signal does not end the process.
+    - One Ctrl-C can arrive as two SIGINTs, for example on macOS when a package manager started the program. So the answer comes 50 ms after the first signal, and every signal in between belongs to the same interrupt. If one of them is SIGTERM, the answer is SIGTERM.
+    - Once it has answered, it no longer listens, so a second signal ends the process unless something else listens for it. To receive another signal, call it again at once.
+    - A repeat that arrives later than those 50 ms, for example on a very busy computer, counts as a new signal. If the program is not waiting again by then, it ends the process.
+    - A call that has received nothing does not keep the process running. After a signal the process keeps running until the call has answered. A program that calls `end` before that ends at once with its own code, without having heard of the signal.
+    - `receive-failed`, with a message, means that the process could not listen.
+  - `endBySignal` ends the process by the given signal, so a shell reports 130 for SIGINT and 143 for SIGTERM. Like `end`, it first delivers output already written, and it returns only when the process could not be ended, with `end-failed` and a message. It removes every listener for that signal, also that of a waiting `receiveInterrupt`.
+- While `attach` runs a program, a waiting `receiveInterrupt` gets the signals too. Do not call it if the program alone should handle Ctrl-C.
+- `createMemoryOwnProcess({ exitCodes: [], endCodes: [], endSignals: [], endFailed, interrupts: [] })`, from `@ai-swfactory-oss/process/memory`, ends nothing.
+  - It records the codes given to `setExitCode` in `state().exitCodes`, those given to `end` in `state().endCodes` and the signals given to `endBySignal` in `state().endSignals`, in call order. `end` and `endBySignal` return the `endFailed` of the state.
+  - Each `receiveInterrupt` takes the first signal out of `interrupts` and returns it. With none left it waits and never answers.
 
 ## Licence
 
